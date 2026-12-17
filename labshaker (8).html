@@ -1,0 +1,3591 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LabShaker 予約管理</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ベースフォント・スクロール制御 */
+    html, body {
+      font-family: 'Inter', 'Noto Sans JP', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* タイムラインスクロールバーを控えめに見やすく */
+    .timeline-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .timeline-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .timeline-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+      border: 2px solid #f1f5f9;
+    }
+    .timeline-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* タイムライン左固定列のレスポンシブ幅 */
+    .tl-left-col {
+      width: 132px;
+      min-width: 132px;
+      max-width: 132px;
+    }
+    @media (min-width: 640px) {
+      .tl-left-col {
+        width: 204px;
+        min-width: 204px;
+        max-width: 204px;
+      }
+    }
+
+    /* 予約ブロックのドラッグ・リサイズ操作 */
+    .res-block {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      transition: box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .res-block:hover {
+      filter: brightness(0.97);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+      z-index: 25;
+    }
+    .res-block.is-selected {
+      box-shadow: 0 0 0 2px #0f172a, 0 4px 12px rgba(15, 23, 42, 0.25);
+      z-index: 28;
+    }
+    .res-block.is-dragging {
+      opacity: 0.92;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.28);
+      z-index: 40;
+      cursor: grabbing !important;
+      transition: none;
+    }
+    .res-block.is-conflict {
+      background-color: #ef4444 !important;
+      border-color: #991b1b !important;
+      color: #ffffff !important;
+    }
+
+    /* 左右リサイズハンドル */
+    .res-resize-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 9px;
+      cursor: ew-resize;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .res-resize-handle::after {
+      content: '';
+      width: 2px;
+      height: 40%;
+      max-height: 18px;
+      min-height: 8px;
+      border-radius: 9999px;
+      background-color: currentColor;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .res-block:hover .res-resize-handle::after,
+    .res-block.is-selected .res-resize-handle::after,
+    .res-block.is-dragging .res-resize-handle::after {
+      opacity: 0.55;
+    }
+    .res-resize-handle.left { left: 0; border-radius: 6px 0 0 6px; }
+    .res-resize-handle.right { right: 0; border-radius: 0 6px 6px 0; }
+
+    /* トラックのグリッド線 */
+    .timeline-track {
+      position: relative;
+      cursor: crosshair;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* スライド新規作成プレビュー帯 */
+    .slide-create-preview {
+      position: absolute;
+      top: 5px;
+      bottom: 5px;
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      border: 2px dashed #2563eb;
+      background-color: rgba(59, 130, 246, 0.22);
+      color: #1e3a8a;
+    }
+    .slide-create-preview.is-conflict {
+      border-color: #dc2626;
+      background-color: rgba(239, 68, 68, 0.24);
+      color: #991b1b;
+    }
+
+    /* 現在時刻ラベルアニメーション抑えめ */
+    .now-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background-color: #ef4444;
+      pointer-events: none;
+      z-index: 22;
+    }
+
+    /* トースト表示アニメーション */
+    @keyframes toastFadeIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastFadeIn 0.18s ease-out;
+    }
+
+    /* スライダー調整 */
+    input[type="range"].compact-range {
+      accent-color: #2563eb;
+    }
+
+    /* カラーピッカーの丸型スウォッチ */
+    .color-dot-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .color-dot-btn:hover {
+      transform: scale(1.14);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.24);
+      z-index: 2;
+    }
+    .color-dot-btn.is-active {
+      box-shadow: 0 0 0 2px #ffffff, 0 0 0 3.5px #0f172a;
+    }
+
+    /* 機器サムネイル枠のリセットスウォッチ（斜線） */
+    .swatch-default-bg {
+      background: linear-gradient(135deg, #fff7ed 46%, #f97316 47%, #f97316 53%, #eff6ff 54%);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 overflow-x-hidden">
+
+  <!-- ==================== ヘッダー ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2">
+      <!-- ロゴ・タイトル・現在時刻・同期ステータス -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <!-- シェイカーアイコンSVG -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 3h6"/>
+            <path d="M10 3v5l-4.5 8.5A2 2 0 0 0 7.3 19h9.4a2 2 0 0 0 1.8-2.5L14 8V3"/>
+            <path d="M7.5 15h9"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate leading-tight">LabShaker 予約管理</h1>
+          <div class="flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500">
+            <span id="headerClock" class="font-mono font-medium">--/-- (--) --:--</span>
+            <span id="syncStatusBadge" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-medium border border-amber-200 leading-none shrink-0">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+              <span>接続中</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- アクションボタン群 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnOpenSettings" type="button" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer" title="設定モード（機器枠線・帯の太さ・グリッド濃さ）">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          <span class="hidden sm:inline">設定</span>
+        </button>
+
+        <button id="btnOpenMachines" type="button" class="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer" title="機器の登録・写真変更・削除">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"/>
+            <path d="M7 8h10M7 12h6M7 16h4"/>
+          </svg>
+          <span class="hidden sm:inline">機器管理</span>
+        </button>
+
+        <button id="btnNewReservation" type="button" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span>新規予約</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== メインコンテンツ ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-2.5 sm:py-3 space-y-2.5">
+
+    <!-- ===== 1. 現在の稼働状況（コンパクト表示） ===== -->
+    <section aria-labelledby="statusSectionTitle" class="space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 id="statusSectionTitle" class="text-xs sm:text-sm font-bold text-slate-800">現在の稼働状況</h2>
+          <span id="statusSummaryBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">読込中</span>
+        </div>
+        <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>現在空き</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500"></span>使用中</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>今後の予約</span>
+        </div>
+      </div>
+
+      <!-- コンパクトカード一覧 -->
+      <div id="machineStatusGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+    </section>
+
+    <!-- ===== 2. タイムライン（ガントチャート形式） ===== -->
+    <section aria-labelledby="timelineSectionTitle" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <!-- タイムライン操作ツールバー -->
+      <div class="px-3 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+        <!-- 左：タイトルと日付ナビ・表示日数（7日/14日のみ） -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <h2 id="timelineSectionTitle" class="text-xs sm:text-sm font-bold text-slate-800 mr-1">タイムライン</h2>
+
+          <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+            <button id="btnPrevRange" type="button" class="px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 border-r border-slate-200 cursor-pointer" title="前の期間へ">＜</button>
+            <button id="btnScrollNow" type="button" class="px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 border-r border-slate-200 cursor-pointer">今へ</button>
+            <button id="btnNextRange" type="button" class="px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer" title="次の期間へ">＞</button>
+          </div>
+
+          <div class="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="表示日数">
+            <button type="button" data-range-days="7" class="range-days-btn px-2 py-1 rounded text-xs font-semibold transition cursor-pointer">7日</button>
+            <button type="button" data-range-days="14" class="range-days-btn px-2 py-1 rounded text-xs font-semibold transition cursor-pointer">14日</button>
+          </div>
+
+          <span id="timelineRangeLabel" class="text-[11px] font-medium text-slate-500 hidden md:inline"></span>
+        </div>
+
+        <!-- 右：横幅ズーム・機器の帯の太さクイック切替 -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 横幅ズーム -->
+          <div class="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-2 py-1">
+            <span class="text-[11px] text-slate-500 font-medium hidden sm:inline">横幅</span>
+            <button id="btnZoomOut" type="button" class="w-6 h-6 rounded hover:bg-slate-100 text-slate-700 font-bold text-sm leading-none flex items-center justify-center cursor-pointer" title="縮小">－</button>
+            <input id="zoomSlider" type="range" min="50" max="300" step="10" value="100" class="compact-range w-16 sm:w-20 cursor-pointer" aria-label="タイムライン横幅ズーム">
+            <button id="btnZoomIn" type="button" class="w-6 h-6 rounded hover:bg-slate-100 text-slate-700 font-bold text-sm leading-none flex items-center justify-center cursor-pointer" title="拡大">＋</button>
+            <span id="zoomLabel" class="text-[11px] font-mono text-slate-700 w-9 text-right">100%</span>
+            <button id="btnZoomReset" type="button" class="text-[10px] text-blue-600 hover:underline ml-0.5 cursor-pointer" title="100%に戻す">戻す</button>
+          </div>
+
+          <!-- 機器の帯の太さ（縦軸クイック切替） -->
+          <div class="hidden sm:inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5" role="group" aria-label="機器の帯の太さ">
+            <button type="button" data-row-height="compact" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer">細い</button>
+            <button type="button" data-row-height="normal" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer">標準</button>
+            <button type="button" data-row-height="large" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer">太い</button>
+            <button type="button" data-row-height="xlarge" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer">特大</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 操作ヒント（控えめな1行） -->
+      <div class="px-3 py-1 bg-blue-50/50 border-b border-slate-100 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <span>・空き帯をクリック＆スライドで範囲指定予約（スマホは長押しスライド／短タップ）</span>
+        <span>・予約帯をクリックで長さ・色調整、ドラッグで時間・機器を移動、端ドラッグで伸縮</span>
+      </div>
+
+      <!-- タイムライン描画キャンバス（横スクロール領域） -->
+      <div id="timelineScrollContainer" class="timeline-scroll overflow-x-auto overflow-y-visible relative bg-white">
+        <div id="timelineCanvas" class="relative min-w-full"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== フッター（共有・同期ステータス） ==================== -->
+  <footer class="max-w-7xl w-full mx-auto px-3 sm:px-6 pb-4 pt-1">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-500">
+      <div class="flex items-center gap-2">
+        <span id="footerSyncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <span id="footerSyncText">リアルタイム共有に接続しています...</span>
+      </div>
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="shrink-0">ユーザーID:</span>
+        <span id="currentUserIdLabel" class="font-mono text-slate-700 break-all select-all">接続中...</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== 予約帯クイック操作ポップオーバー ==================== -->
+  <div id="quickResPopover" class="hidden fixed z-40 w-[300px] max-w-[calc(100vw-16px)] bg-white border border-slate-200 rounded-xl shadow-xl p-3 space-y-2.5"></div>
+
+  <!-- ==================== Googleスプレッドシート風カラーピッカー ==================== -->
+  <div id="colorPickerPopover" class="hidden fixed z-50 w-[264px] max-w-[calc(100vw-16px)] bg-white border border-slate-200 rounded-xl shadow-2xl p-3 space-y-2.5 select-none">
+    <button id="btnColorReset" type="button" class="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer">
+      <svg class="w-4 h-4 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="m2 2 20 20"/>
+        <path d="M12 2.69l5.66 5.66a8 8 0 0 1-1.35 11.2"/>
+        <path d="M6.34 8.35a8 8 0 0 0 8.53 11.15"/>
+      </svg>
+      <span>リセット（ステータス色に戻す）</span>
+    </button>
+
+    <!-- 10列 × 8行 丸型パレット -->
+    <div id="colorPaletteGrid" class="grid grid-cols-10 gap-1"></div>
+
+    <div class="border-t border-slate-100 pt-2 space-y-1.5">
+      <div class="text-[11px] font-semibold text-slate-600">スタンダード</div>
+      <div id="standardColorsRow" class="flex flex-wrap items-center gap-1.5"></div>
+    </div>
+
+    <div class="border-t border-slate-100 pt-2 space-y-1.5">
+      <div class="text-[11px] font-semibold text-slate-600">カスタム</div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <div id="customColorsRow" class="flex flex-wrap items-center gap-1.5"></div>
+        <button id="btnAddCustomColor" type="button" class="w-[22px] h-[22px] rounded-full border border-slate-400 hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer" title="カスタム色を追加">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="btnEyedropper" type="button" class="w-[22px] h-[22px] rounded-full hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer" title="スポイト / カラーピッカー">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m2 22 1-1h3l9-9"/>
+            <path d="M3 21v-3l9-9"/>
+            <path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>
+          </svg>
+        </button>
+        <input id="nativeColorInput" type="color" class="sr-only" value="#3b82f6" aria-label="カスタム色選択">
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 予約登録・編集モーダル ==================== -->
+  <div id="reservationModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="resModalTitle" class="text-sm sm:text-base font-bold text-slate-900">新規予約</h3>
+        <button id="btnCloseResModal" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 cursor-pointer" aria-label="閉じる">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="reservationForm" class="p-4 space-y-3.5 overflow-y-auto flex-1">
+        <input type="hidden" id="resId" value="">
+        <input type="hidden" id="resColor" value="">
+
+        <!-- エラー・重複ブロック表示 -->
+        <div id="resErrorBox" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 space-y-0.5">
+          <div id="resErrorTitle" class="font-bold">予約できません</div>
+          <div id="resErrorDetail" class="text-red-700"></div>
+        </div>
+
+        <!-- 使用機器 -->
+        <div class="space-y-1">
+          <label for="resMachine" class="block text-xs font-semibold text-slate-700">使用機器 <span class="text-red-500">*</span></label>
+          <select id="resMachine" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"></select>
+        </div>
+
+        <!-- 使用者名（候補チップなし） -->
+        <div class="space-y-1">
+          <label for="resUserName" class="block text-xs font-semibold text-slate-700">使用者名 <span class="text-red-500">*</span></label>
+          <input id="resUserName" type="text" required placeholder="例：佐藤" autocomplete="name" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        </div>
+
+        <!-- 実験条件 -->
+        <div class="space-y-1.5">
+          <label for="resCondition" class="block text-xs font-semibold text-slate-700">実験条件（温度・回転数など）</label>
+          <input id="resCondition" type="text" placeholder="例：30℃ / 200 rpm" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+          <div id="conditionPresets" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 備考欄 -->
+        <div class="space-y-1">
+          <label for="resNote" class="block text-xs font-semibold text-slate-700">備考（任意・タイムライン帯に小文字表示）</label>
+          <textarea id="resNote" rows="2" placeholder="例：500mL×2、翌日朝回収、遮光カバー使用" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"></textarea>
+        </div>
+
+        <!-- タイムライン帯の色 -->
+        <div class="space-y-1">
+          <span class="block text-xs font-semibold text-slate-700">タイムライン帯の色</span>
+          <div class="flex items-center gap-2">
+            <button id="btnOpenModalColorPicker" type="button" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+              <span id="modalColorSwatch" class="w-5 h-5 rounded-full border border-slate-300 swatch-default-bg"></span>
+              <span id="modalColorLabel">デフォルト（自動）</span>
+              <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 開始日時 -->
+        <div class="space-y-1">
+          <label for="resStartDateTime" class="block text-xs font-semibold text-slate-700">開始日時 <span class="text-red-500">*</span></label>
+          <input id="resStartDateTime" type="datetime-local" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+        </div>
+
+        <!-- 終了日時 + クイック延長ボタン -->
+        <div class="space-y-1.5">
+          <label for="resEndDateTime" class="block text-xs font-semibold text-slate-700">終了日時 <span class="text-red-500">*</span></label>
+          <input id="resEndDateTime" type="datetime-local" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-quick-hours="1" class="quick-duration-btn px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-semibold text-slate-700 transition cursor-pointer">+1時間</button>
+            <button type="button" data-quick-hours="3" class="quick-duration-btn px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-semibold text-slate-700 transition cursor-pointer">+3時間</button>
+            <button type="button" data-quick-hours="6" class="quick-duration-btn px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-semibold text-slate-700 transition cursor-pointer">+6時間</button>
+            <button type="button" data-quick-hours="12" class="quick-duration-btn px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-semibold text-slate-700 transition cursor-pointer">+12時間</button>
+            <button type="button" data-quick-hours="24" class="quick-duration-btn px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-semibold text-slate-700 transition cursor-pointer">+24時間</button>
+            <button type="button" data-quick-hours="48" class="quick-duration-btn px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-semibold text-slate-700 transition cursor-pointer">+48時間</button>
+            <button type="button" data-quick-hours="72" class="quick-duration-btn px-2 py-1 rounded-md bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-semibold text-slate-700 transition cursor-pointer">+72時間</button>
+          </div>
+          <div id="resDurationHint" class="text-[11px] text-slate-500"></div>
+        </div>
+
+        <!-- モーダルフッター操作 -->
+        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <!-- 編集時のみ削除ボタン -->
+          <div id="resDeleteArea" class="hidden">
+            <button id="btnDeleteResStep1" type="button" class="px-3 py-2 rounded-lg text-xs font-semibold text-red-600 hover:bg-red-50 border border-red-200 cursor-pointer">この予約をキャンセル</button>
+            <div id="resDeleteConfirm" class="hidden inline-flex items-center gap-1.5">
+              <span class="text-xs font-semibold text-red-700">削除しますか？</span>
+              <button id="btnDeleteResConfirm" type="button" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold cursor-pointer">削除する</button>
+              <button id="btnDeleteResCancel" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium cursor-pointer">やめる</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="btnCancelResModal" type="button" class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">閉じる</button>
+            <button id="btnSubmitRes" type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer">予約を登録</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 機器管理モーダル（写真リサイズ対応） ==================== -->
+  <div id="machineModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-sm sm:text-base font-bold text-slate-900">機器の登録・管理</h3>
+        <button id="btnCloseMachineModal" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 cursor-pointer" aria-label="閉じる">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 space-y-5">
+        <!-- 登録・編集フォーム -->
+        <form id="machineForm" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+          <input type="hidden" id="editMachineId" value="">
+          <div class="flex items-center justify-between">
+            <h4 id="machineFormTitle" class="text-xs sm:text-sm font-bold text-slate-800">新しい機器を追加</h4>
+            <button id="btnResetMachineForm" type="button" class="hidden text-xs text-blue-600 hover:underline cursor-pointer">新規追加に戻る</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+            <!-- 写真プレビュー & アップロード -->
+            <div class="space-y-1.5">
+              <div id="machinePhotoPreviewWrap" class="w-full h-28 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center overflow-hidden"></div>
+              <div class="flex items-center gap-1.5">
+                <label for="machinePhotoInput" class="flex-1 text-center px-2 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer">写真を選択</label>
+                <input id="machinePhotoInput" type="file" accept="image/*" class="hidden">
+                <button id="btnClearMachinePhoto" type="button" class="hidden px-2 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-[11px] font-medium cursor-pointer">外す</button>
+              </div>
+              <p class="text-[10px] text-slate-500 leading-tight">自動で400px以下・軽量JPEGへリサイズして共有保存します</p>
+            </div>
+
+            <!-- 機器名・メモ -->
+            <div class="sm:col-span-2 space-y-2.5">
+              <div class="space-y-1">
+                <label for="machineNameInput" class="block text-xs font-semibold text-slate-700">機器名 <span class="text-red-500">*</span></label>
+                <input id="machineNameInput" type="text" required placeholder="例：シェイカー D（恒温振盪培養器）" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+              </div>
+              <div class="space-y-1">
+                <label for="machineMemoInput" class="block text-xs font-semibold text-slate-700">メモ（設置場所・対応フラスコ・温度範囲など）</label>
+                <textarea id="machineMemoInput" rows="2" placeholder="例：培養室B / 100mL〜2Lフラスコ / 10〜50℃" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"></textarea>
+              </div>
+              <div class="flex justify-end">
+                <button id="btnSubmitMachine" type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-xs font-semibold shadow-sm cursor-pointer">機器を追加</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <!-- 登録済み機器一覧 -->
+        <div class="space-y-2">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-800">登録済みの機器</h4>
+          <div id="machineManageList" class="space-y-2"></div>
+        </div>
+
+        <!-- サンプルデータ初期化 -->
+        <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-500">テスト用の初期シェイカー3台・予約データに戻したい場合</span>
+          <div>
+            <button id="btnResetDemoStep1" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-[11px] font-medium text-slate-700 cursor-pointer">初期サンプルに戻す</button>
+            <div id="resetDemoConfirm" class="hidden inline-flex items-center gap-1.5">
+              <span class="text-[11px] font-semibold text-red-700">全員のデータが初期化されます</span>
+              <button id="btnResetDemoConfirm" type="button" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer">初期化する</button>
+              <button id="btnResetDemoCancel" type="button" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] cursor-pointer">やめる</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 設定モードモーダル ==================== -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">表示設定（全端末で共有）</h3>
+          <p class="text-[11px] text-slate-500">変更は即座に全員の画面へ反映されます</p>
+        </div>
+        <button id="btnCloseSettingsModal" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 cursor-pointer" aria-label="閉じる">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 space-y-5">
+        <!-- グリッド線の濃さ -->
+        <section class="space-y-2">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-800">時間グリッド線の濃さ</h4>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 gap-1">
+            <button type="button" data-grid-density="light" class="grid-density-btn px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">薄い</button>
+            <button type="button" data-grid-density="normal" class="grid-density-btn px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">標準</button>
+            <button type="button" data-grid-density="dark" class="grid-density-btn px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer">濃い</button>
+          </div>
+        </section>
+
+        <!-- 機器の帯の太さ（全機器一括） -->
+        <section class="space-y-2.5 pt-3 border-t border-slate-200">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs sm:text-sm font-bold text-slate-800">機器の帯の太さ（全機器一括）</h4>
+            <span id="machineBandPxLabel" class="text-xs font-mono font-bold text-blue-700">82px</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-row-px="52" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">極細 (52px)</button>
+            <button type="button" data-row-px="64" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">細い (64px)</button>
+            <button type="button" data-row-px="82" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">標準 (82px)</button>
+            <button type="button" data-row-px="110" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">太い (110px)</button>
+            <button type="button" data-row-px="140" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">特大 (140px)</button>
+          </div>
+          <input id="machineBandSlider" type="range" min="44" max="160" step="2" value="82" class="compact-range w-full cursor-pointer" aria-label="機器の帯の太さ">
+          <!-- リアルタイムプレビュー -->
+          <div class="rounded-lg border border-slate-200 bg-slate-50 p-2">
+            <div class="text-[10px] text-slate-500 mb-1">プレビュー</div>
+            <div id="machineBandPreview" class="w-full rounded border border-slate-300 bg-white flex overflow-hidden transition-all" style="height: 82px;">
+              <div class="w-28 bg-slate-50 border-r border-slate-200 px-2 flex items-center text-[11px] font-bold text-slate-700 shrink-0">シェイカー A</div>
+              <div class="flex-1 relative p-1 flex items-center">
+                <div class="w-3/5 h-full rounded-md bg-blue-500 text-white px-2 flex flex-col justify-center overflow-hidden">
+                  <span class="text-[11px] font-bold truncate leading-tight">佐藤・30℃ / 200 rpm</span>
+                  <span id="machineBandPreviewNote" class="text-[10px] opacity-90 truncate leading-tight">500mL×2・翌日回収</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 各機器の枠線カスタマイズ -->
+        <section class="space-y-2.5 pt-3 border-t border-slate-200">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs sm:text-sm font-bold text-slate-800">各機器の枠線カスタマイズ</h4>
+            <button id="btnResetBorders" type="button" class="text-[11px] font-medium text-slate-600 hover:text-red-600 hover:underline cursor-pointer">初期設定にリセット</button>
+          </div>
+          <div id="machineBordersList" class="space-y-2.5"></div>
+        </section>
+      </div>
+
+      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <button id="btnCloseSettingsModalBottom" type="button" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">完了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== トースト通知 ==================== -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg toast-anim"></div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      getDoc,
+      deleteDoc,
+      onSnapshot,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * LabShaker 予約管理アプリ
+     * 単一HTMLファイル・Firestoreリアルタイム同期対応
+     */
+    (function () {
+      'use strict';
+
+      // ==========================================
+      // 定数・Firebase設定
+      // ==========================================
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+      let envFirebaseConfig = null;
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          envFirebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        }
+      } catch (err) {
+        console.error('Firebase環境設定の解析に失敗しました:', err);
+        envFirebaseConfig = null;
+      }
+      // Netlify等の外部サービスへ公開して使う場合は、下の null をご自身の Firebase 設定オブジェクトに置き換えてください
+      const MANUAL_FIREBASE_CONFIG = null;
+      const firebaseConfig = envFirebaseConfig || MANUAL_FIREBASE_CONFIG;
+
+      const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+      const MS_30MIN = 30 * 60 * 1000;
+      const MS_HOUR = 60 * 60 * 1000;
+      const MS_DAY = 24 * MS_HOUR;
+      const BASE_PX_PER_HOUR = 24;
+
+      const ROW_HEIGHT_MAP = {
+        compact: { label: '細い', px: 64 },
+        normal: { label: '標準', px: 82 },
+        large: { label: '太い', px: 110 },
+        xlarge: { label: '特大', px: 140 }
+      };
+
+      const DEFAULT_BORDER = { color: '#cbd5e1', width: 1, style: 'solid' };
+      const BORDER_COLOR_PRESETS = ['#cbd5e1', '#3b82f6', '#10b981', '#f97316', '#8b5cf6', '#ef4444', '#0f172a'];
+      const CONDITION_PRESETS = [
+        '37℃ / 200 rpm',
+        '30℃ / 180 rpm',
+        '25℃ / 150 rpm',
+        '16℃ / 120 rpm',
+        '37℃ / 250 rpm',
+        '4℃ / 静置'
+      ];
+
+      // Googleスプレッドシート風パレット（10列 × 8行）
+      const COLOR_PALETTE_ROWS = [
+        ['#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#efefef', '#f3f3f3', '#ffffff'],
+        ['#980000', '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff', '#4a86e8', '#0000ff', '#9900ff', '#ff00ff'],
+        ['#e6b8af', '#f4cccc', '#fce5cd', '#fff2cc', '#d9ead3', '#d0e0e3', '#c9daf8', '#cfe2f3', '#d9d2e9', '#ead1dc'],
+        ['#dd7e6b', '#ea9999', '#f9cb9c', '#ffe599', '#b6d7a8', '#a2c4c9', '#a4c2f4', '#9fc5e8', '#b4a7d6', '#d5a6bd'],
+        ['#cc4125', '#e06666', '#f6b26b', '#ffd966', '#93c47d', '#76a5af', '#6d9eeb', '#6fa8dc', '#8e7cc3', '#c27ba0'],
+        ['#a61c00', '#cc0000', '#e69138', '#f1c232', '#6aa84f', '#45818e', '#3c78d8', '#3d85c6', '#674ea7', '#a64d79'],
+        ['#85200c', '#990000', '#b45f06', '#bf9000', '#38761d', '#134f5c', '#1155cc', '#0b5394', '#351c75', '#741b47'],
+        ['#5b0f00', '#660000', '#783f04', '#7f6000', '#274e13', '#0c343d', '#1c4587', '#073763', '#20124d', '#4c1130']
+      ];
+      const STANDARD_COLORS = ['#000000', '#ffffff', '#3b82f6', '#ef4444', '#f59e0b', '#10b981', '#f97316', '#06b6d4'];
+      const DEFAULT_CUSTOM_COLORS = ['#1e293b', '#ec4899', '#94a3b8', '#6ee7b7'];
+
+      // アプリケーション状態
+      let state = {
+        machines: [],
+        reservations: [],
+        userHistory: [],
+        lastUser: '',
+        rangeDays: 7, // 7 | 14
+        viewStartDate: addDays(startOfDay(new Date()), -1),
+        tempPhotoDataUrl: '',
+        isLoading: true,
+        settings: {
+          zoomPercent: 100,         // 50 〜 300（ユーザーごと）
+          machineRowHeight: 82,     // 44 〜 160 (px) 機器の帯の太さ（全員共有）
+          gridDensity: 'normal',    // 'light' | 'normal' | 'dark'（全員共有）
+          machineBorders: {},       // { [machineId]: { color, width, style } }（全員共有）
+          customColors: [...DEFAULT_CUSTOM_COLORS] // 全員共有
+        }
+      };
+
+      // リアルタイム同期状態
+      let db = null;
+      let auth = null;
+      let currentUser = null;
+      let isCloudConnected = false;
+      let hasLoadedMachines = false;
+      let hasLoadedReservations = false;
+      let pendingRemoteRender = false;
+      let lastRemoteToastAt = 0;
+      let sharedSettingsTimer = null;
+      let userPrefsTimer = null;
+      let isSubmittingRes = false;
+      let unsubscribers = [];
+
+      // タイムライン操作・ポップオーバー状態
+      let dragState = null;
+      let dragCreateState = null;
+      let activeQuickResId = null;
+      let colorPickerCtx = null; // { anchorEl, currentColor, onSelect }
+      let toastTimer = null;
+      let resizeTimer = null;
+      let lastTimelineMetrics = { totalWidth: 0, viewStartMs: 0, viewEndMs: 0 };
+
+      // ==========================================
+      // 日付・汎用ユーティリティ
+      // ==========================================
+      function startOfDay(date) {
+        const d = new Date(date.getTime());
+        d.setHours(0, 0, 0, 0);
+        return d;
+      }
+
+      function addDays(date, days) {
+        const d = new Date(date.getTime());
+        d.setDate(d.getDate() + days);
+        return d;
+      }
+
+      function roundTo30Min(date) {
+        return new Date(Math.round(date.getTime() / MS_30MIN) * MS_30MIN);
+      }
+
+      function ceilTo30Min(date) {
+        return new Date(Math.ceil(date.getTime() / MS_30MIN) * MS_30MIN);
+      }
+
+      function pad2(n) {
+        return String(n).padStart(2, '0');
+      }
+
+      function formatMDHM(date) {
+        return `${date.getMonth() + 1}/${date.getDate()} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+      }
+
+      function formatMD(date) {
+        return `${date.getMonth() + 1}/${date.getDate()}`;
+      }
+
+      function formatHeaderClock(date) {
+        return `${date.getMonth() + 1}/${date.getDate()} (${WEEKDAYS[date.getDay()]}) ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+      }
+
+      function formatDateTimeLocal(date) {
+        return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+      }
+
+      function parseDateTimeLocal(val) {
+        if (!val || typeof val !== 'string') return null;
+        const m = val.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/);
+        if (!m) {
+          const fallback = new Date(val);
+          return Number.isNaN(fallback.getTime()) ? null : fallback;
+        }
+        return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), 0, 0);
+      }
+
+      function formatDurationJa(ms) {
+        if (ms <= 0) return '0分';
+        const totalMins = Math.round(ms / 60000);
+        const days = Math.floor(totalMins / (60 * 24));
+        const hours = Math.floor((totalMins % (60 * 24)) / 60);
+        const mins = totalMins % 60;
+        const parts = [];
+        if (days > 0) parts.push(`${days}日`);
+        if (hours > 0) parts.push(`${hours}時間`);
+        if (mins > 0) parts.push(`${mins}分`);
+        return parts.join('');
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function generateId(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function normalizeHex(val) {
+        if (!val || typeof val !== 'string') return '';
+        let s = val.trim().toLowerCase();
+        if (!s) return '';
+        if (!s.startsWith('#')) s = `#${s}`;
+        if (/^#[0-9a-f]{3}$/.test(s)) {
+          s = `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+        }
+        return /^#[0-9a-f]{6}$/.test(s) ? s : '';
+      }
+
+      function getContrastTextColor(hex) {
+        const norm = normalizeHex(hex);
+        if (!norm) return '#ffffff';
+        const r = parseInt(norm.slice(1, 3), 16);
+        const g = parseInt(norm.slice(3, 5), 16);
+        const b = parseInt(norm.slice(5, 7), 16);
+        const brightness = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return brightness > 0.63 ? '#0f172a' : '#ffffff';
+      }
+
+      function darkenHex(hex, amount = 0.18) {
+        const norm = normalizeHex(hex) || '#3b82f6';
+        const r = Math.max(0, Math.round(parseInt(norm.slice(1, 3), 16) * (1 - amount)));
+        const g = Math.max(0, Math.round(parseInt(norm.slice(3, 5), 16) * (1 - amount)));
+        const b = Math.max(0, Math.round(parseInt(norm.slice(5, 7), 16) * (1 - amount)));
+        return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+      }
+
+      function getMachineBorder(machineId) {
+        const b = (state.settings.machineBorders && state.settings.machineBorders[machineId]) || {};
+        return {
+          color: normalizeHex(b.color) || DEFAULT_BORDER.color,
+          width: Math.max(1, Math.min(4, Number(b.width) || DEFAULT_BORDER.width)),
+          style: ['solid', 'dashed', 'dotted', 'double'].includes(b.style) ? b.style : DEFAULT_BORDER.style
+        };
+      }
+
+      function renderShakerSvg(className = 'w-6 h-6 text-slate-400') {
+        return `<svg class="${className}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 3h6"/>
+          <path d="M10 3v4.5L5.8 15.6A2 2 0 0 0 7.6 18.5h8.8a2 2 0 0 0 1.8-2.9L14 7.5V3"/>
+          <path d="M7.5 14h9"/>
+          <path d="M4 21h16"/>
+        </svg>`;
+      }
+
+      function renderMachineThumbHtml(photoDataUrl, sizeClass = 'w-10 h-10', iconClass = 'w-5 h-5 text-slate-400') {
+        if (photoDataUrl) {
+          return `<div class="${sizeClass} rounded-lg bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
+            <img src="${escapeHtml(photoDataUrl)}" alt="機器写真" class="w-full h-full object-cover" onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');">
+            <span class="hidden">${renderShakerSvg(iconClass)}</span>
+          </div>`;
+        }
+        return `<div class="${sizeClass} rounded-lg bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center">${renderShakerSvg(iconClass)}</div>`;
+      }
+
+      function showToast(message) {
+        const el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = message;
+        el.classList.remove('hidden');
+        // アニメーション再生リセット
+        el.classList.remove('toast-anim');
+        void el.offsetWidth;
+        el.classList.add('toast-anim');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 2800);
+      }
+
+      // ==========================================
+      // 初期サンプルデータ生成
+      // ==========================================
+      function createInitialDemoData() {
+        const now = new Date();
+        const base = roundTo30Min(now);
+        const nowMs = Date.now();
+        const m1 = {
+          id: 'shaker_1',
+          name: 'シェイカー A（恒温振盪培養器）',
+          memo: '培養室A / 50mL〜1Lフラスコ対応 / 4〜60℃',
+          photoDataUrl: '',
+          order: 0,
+          createdAt: nowMs
+        };
+        const m2 = {
+          id: 'shaker_2',
+          name: 'シェイカー B（大容量インキュベーター）',
+          memo: '培養室A / 500mL〜3Lフラスコ対応 / 15〜50℃',
+          photoDataUrl: '',
+          order: 1,
+          createdAt: nowMs + 1
+        };
+        const m3 = {
+          id: 'shaker_3',
+          name: 'シェイカー C（小型卓上シェイカー）',
+          memo: '実験室302 / 試験管・100mLフラスコ / 室温〜45℃',
+          photoDataUrl: '',
+          order: 2,
+          createdAt: nowMs + 2
+        };
+
+        const r1Start = new Date(base.getTime() - 4 * MS_HOUR);
+        const r1End = new Date(base.getTime() + 18 * MS_HOUR);
+        const r2Start = new Date(r1End.getTime());
+        const r2End = new Date(r1End.getTime() + 24 * MS_HOUR);
+        const r3Start = new Date(base.getTime() - 2 * MS_HOUR);
+        const r3End = new Date(base.getTime() + 34 * MS_HOUR);
+        const r4Start = new Date(base.getTime() + 14 * MS_HOUR);
+        const r4End = new Date(base.getTime() + 22 * MS_HOUR);
+
+        return {
+          machines: [m1, m2, m3],
+          reservations: [
+            {
+              id: 'res_demo_1',
+              machineId: m1.id,
+              userName: '佐藤',
+              condition: '30℃ / 200 rpm',
+              note: '500mL×2・翌日朝回収',
+              color: '',
+              startISO: r1Start.toISOString(),
+              endISO: r1End.toISOString()
+            },
+            {
+              id: 'res_demo_2',
+              machineId: m1.id,
+              userName: '田中',
+              condition: '37℃ / 180 rpm',
+              note: '大腸菌前培養→本培養',
+              color: '#0b5394',
+              startISO: r2Start.toISOString(),
+              endISO: r2End.toISOString()
+            },
+            {
+              id: 'res_demo_3',
+              machineId: m2.id,
+              userName: '鈴木',
+              condition: '25℃ / 150 rpm',
+              note: '2Lバッフル付き・遮光',
+              color: '',
+              startISO: r3Start.toISOString(),
+              endISO: r3End.toISOString()
+            },
+            {
+              id: 'res_demo_4',
+              machineId: m3.id,
+              userName: '高橋',
+              condition: '37℃ / 250 rpm',
+              note: '試験管8本',
+              color: '#38761d',
+              startISO: r4Start.toISOString(),
+              endISO: r4End.toISOString()
+            }
+          ],
+          settings: {
+            machineRowHeight: 82,
+            gridDensity: 'normal',
+            machineBorders: {
+              [m1.id]: { color: '#3b82f6', width: 2, style: 'solid' },
+              [m2.id]: { color: '#f97316', width: 2, style: 'solid' },
+              [m3.id]: { color: '#10b981', width: 2, style: 'solid' }
+            },
+            customColors: [...DEFAULT_CUSTOM_COLORS]
+          }
+        };
+      }
+
+      // ==========================================
+      // Firestore パス参照・同期ステータス表示
+      // ==========================================
+      function getMachinesCol() {
+        return collection(db, 'artifacts', appId, 'public', 'data', 'machines');
+      }
+
+      function getReservationsCol() {
+        return collection(db, 'artifacts', appId, 'public', 'data', 'reservations');
+      }
+
+      function getSharedSettingsDoc() {
+        return doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'shared');
+      }
+
+      function getMetaDoc() {
+        return doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'meta');
+      }
+
+      function getUserPrefsDoc() {
+        return doc(db, 'artifacts', appId, 'users', currentUser.uid, 'prefs', 'ui');
+      }
+
+      function setSyncStatus(status, message) {
+        const badge = document.getElementById('syncStatusBadge');
+        const dot = document.getElementById('footerSyncDot');
+        const text = document.getElementById('footerSyncText');
+
+        const configs = {
+          connecting: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-medium border border-amber-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse',
+            label: '接続中',
+            footerDot: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0',
+            footerText: message || 'リアルタイム共有に接続しています...'
+          },
+          synced: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-medium border border-emerald-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-emerald-500',
+            label: '同期中',
+            footerDot: 'w-2 h-2 rounded-full bg-emerald-500 shrink-0',
+            footerText: message || '全端末とリアルタイム同期中（予約・変更は即座に反映されます）'
+          },
+          saving: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-medium border border-blue-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse',
+            label: '保存中',
+            footerDot: 'w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0',
+            footerText: message || '変更を保存・共有しています...'
+          },
+          error: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-medium border border-red-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-red-500',
+            label: '同期エラー',
+            footerDot: 'w-2 h-2 rounded-full bg-red-500 shrink-0',
+            footerText: message || '同期エラーが発生しました。通信環境を確認してください。'
+          },
+          offline: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium border border-slate-300 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-slate-400',
+            label: '一時モード',
+            footerDot: 'w-2 h-2 rounded-full bg-slate-400 shrink-0',
+            footerText: message || '共有データベース未設定のため一時モード（メモリ内）で動作中'
+          }
+        };
+
+        const c = configs[status] || configs.connecting;
+        if (badge) {
+          badge.className = c.badgeClass;
+          badge.innerHTML = `<span class="${c.dotClass}"></span><span>${escapeHtml(c.label)}</span>`;
+        }
+        if (dot) dot.className = c.footerDot;
+        if (text) text.textContent = c.footerText;
+      }
+
+      // ==========================================
+      // ステータス・重複チェック計算ロジック
+      // ==========================================
+      function findOverlappingReservation(machineId, startDate, endDate, excludeResId = null) {
+        const s = startDate.getTime();
+        const e = endDate.getTime();
+        for (let i = 0; i < state.reservations.length; i++) {
+          const r = state.reservations[i];
+          if (r.machineId !== machineId) continue;
+          if (excludeResId && r.id === excludeResId) continue;
+          const rs = new Date(r.startISO).getTime();
+          const re = new Date(r.endISO).getTime();
+          if (s < re && rs < e) {
+            return r;
+          }
+        }
+        return null;
+      }
+
+      function getMachineStatus(machineId, now = new Date()) {
+        const nowMs = now.getTime();
+        const list = state.reservations
+          .filter(r => r.machineId === machineId)
+          .sort((a, b) => new Date(a.startISO).getTime() - new Date(b.startISO).getTime());
+
+        let activeRes = null;
+        let nextUpcoming = null;
+        for (let i = 0; i < list.length; i++) {
+          const r = list[i];
+          const rs = new Date(r.startISO).getTime();
+          const re = new Date(r.endISO).getTime();
+          if (!activeRes && rs <= nowMs && nowMs < re) {
+            activeRes = r;
+          } else if (!nextUpcoming && rs > nowMs) {
+            nextUpcoming = r;
+          }
+        }
+
+        if (!activeRes) {
+          return {
+            isBusy: false,
+            activeRes: null,
+            nextFreeDate: now,
+            nextUpcoming
+          };
+        }
+
+        // 連続予約（隙間なし）を跨いで次の空き開始時刻を算出
+        let freeCursorMs = new Date(activeRes.endISO).getTime();
+        let expanded = true;
+        while (expanded) {
+          expanded = false;
+          for (let i = 0; i < list.length; i++) {
+            const r = list[i];
+            const rs = new Date(r.startISO).getTime();
+            const re = new Date(r.endISO).getTime();
+            if (rs <= freeCursorMs && re > freeCursorMs) {
+              freeCursorMs = re;
+              expanded = true;
+            }
+          }
+        }
+
+        return {
+          isBusy: true,
+          activeRes,
+          nextFreeDate: new Date(freeCursorMs),
+          nextUpcoming
+        };
+      }
+
+      // ==========================================
+      // Firestore CRUD・リアルタイム監視
+      // ==========================================
+      async function checkConflictFresh(machineId, startDate, endDate, excludeResId = null) {
+        if (!isCloudConnected || !currentUser || !db) {
+          return findOverlappingReservation(machineId, startDate, endDate, excludeResId);
+        }
+        const snap = await getDocs(getReservationsCol());
+        const s = startDate.getTime();
+        const e = endDate.getTime();
+        let conflict = null;
+        snap.forEach((docSnap) => {
+          if (conflict) return;
+          const r = { id: docSnap.id, ...docSnap.data() };
+          if (r.machineId !== machineId) return;
+          if (excludeResId && r.id === excludeResId) return;
+          const rs = new Date(r.startISO).getTime();
+          const re = new Date(r.endISO).getTime();
+          if (s < re && rs < e) {
+            conflict = r;
+          }
+        });
+        return conflict;
+      }
+
+      async function persistReservation(resObj, { checkConflict = false } = {}) {
+        if (checkConflict) {
+          try {
+            const conflict = await checkConflictFresh(
+              resObj.machineId,
+              new Date(resObj.startISO),
+              new Date(resObj.endISO),
+              resObj.id
+            );
+            if (conflict) {
+              return { ok: false, conflict };
+            }
+          } catch (err) {
+            console.error('重複チェックエラー:', err);
+          }
+        }
+
+        if (!isCloudConnected || !currentUser || !db) {
+          return { ok: true };
+        }
+
+        try {
+          setSyncStatus('saving');
+          const { id, ...data } = resObj;
+          await setDoc(doc(getReservationsCol(), id), {
+            ...data,
+            updatedAt: new Date().toISOString(),
+            updatedBy: currentUser.uid
+          });
+          setSyncStatus('synced');
+          return { ok: true };
+        } catch (err) {
+          console.error('予約保存エラー:', err);
+          setSyncStatus('error', '予約の保存に失敗しました');
+          showToast('予約の保存に失敗しました。通信環境を確認してください。');
+          return { ok: false, error: err };
+        }
+      }
+
+      async function removeReservation(resId) {
+        if (!isCloudConnected || !currentUser || !db) return true;
+        try {
+          setSyncStatus('saving');
+          await deleteDoc(doc(getReservationsCol(), resId));
+          setSyncStatus('synced');
+          return true;
+        } catch (err) {
+          console.error('予約削除エラー:', err);
+          setSyncStatus('error', '予約の削除に失敗しました');
+          showToast('予約の削除に失敗しました。通信環境を確認してください。');
+          return false;
+        }
+      }
+
+      async function persistMachine(machineObj) {
+        if (!isCloudConnected || !currentUser || !db) return true;
+        try {
+          if (machineObj.photoDataUrl && machineObj.photoDataUrl.length > 700000) {
+            showToast('写真サイズが大きすぎます。別の写真を選んでください。');
+            return false;
+          }
+          setSyncStatus('saving');
+          const { id, ...data } = machineObj;
+          await setDoc(doc(getMachinesCol(), id), {
+            ...data,
+            updatedAt: new Date().toISOString()
+          });
+          setSyncStatus('synced');
+          return true;
+        } catch (err) {
+          console.error('機器保存エラー:', err);
+          setSyncStatus('error', '機器情報の保存に失敗しました');
+          showToast('機器情報の保存に失敗しました。通信環境や写真サイズを確認してください。');
+          return false;
+        }
+      }
+
+      async function removeMachineAndReservations(machineId) {
+        if (!isCloudConnected || !currentUser || !db) return true;
+        try {
+          setSyncStatus('saving');
+          const relatedResIds = state.reservations
+            .filter(r => r.machineId === machineId)
+            .map(r => r.id);
+
+          const tasks = [
+            deleteDoc(doc(getMachinesCol(), machineId)),
+            ...relatedResIds.map(rid => deleteDoc(doc(getReservationsCol(), rid)))
+          ];
+          await Promise.all(tasks);
+          await saveSharedSettingsNow();
+          setSyncStatus('synced');
+          return true;
+        } catch (err) {
+          console.error('機器削除エラー:', err);
+          setSyncStatus('error', '機器の削除に失敗しました');
+          showToast('機器の削除に失敗しました。通信環境を確認してください。');
+          return false;
+        }
+      }
+
+      async function saveSharedSettingsNow() {
+        if (!isCloudConnected || !currentUser || !db) return;
+        try {
+          setSyncStatus('saving');
+          await setDoc(getSharedSettingsDoc(), {
+            machineRowHeight: state.settings.machineRowHeight,
+            gridDensity: state.settings.gridDensity,
+            machineBorders: state.settings.machineBorders || {},
+            customColors: Array.isArray(state.settings.customColors) ? state.settings.customColors : [...DEFAULT_CUSTOM_COLORS],
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+          setSyncStatus('synced');
+        } catch (err) {
+          console.error('共有設定保存エラー:', err);
+          setSyncStatus('error', '設定の保存に失敗しました');
+          showToast('設定の保存に失敗しました');
+        }
+      }
+
+      function scheduleSaveSharedSettings(delayMs = 180) {
+        clearTimeout(sharedSettingsTimer);
+        sharedSettingsTimer = setTimeout(() => {
+          saveSharedSettingsNow();
+        }, delayMs);
+      }
+
+      async function saveUserPrefsNow() {
+        if (!isCloudConnected || !currentUser || !db) return;
+        try {
+          await setDoc(getUserPrefsDoc(), {
+            lastUser: state.lastUser || '',
+            zoomPercent: state.settings.zoomPercent || 100,
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+        } catch (err) {
+          console.error('個人設定保存エラー:', err);
+        }
+      }
+
+      function scheduleSaveUserPrefs(delayMs = 200) {
+        clearTimeout(userPrefsTimer);
+        userPrefsTimer = setTimeout(() => {
+          saveUserPrefsNow();
+        }, delayMs);
+      }
+
+      async function ensureInitialDemoData() {
+        if (!isCloudConnected || !currentUser || !db) return;
+        try {
+          const metaSnap = await getDoc(getMetaDoc());
+          if (metaSnap.exists()) return;
+
+          const mSnap = await getDocs(getMachinesCol());
+          if (!mSnap.empty) {
+            await setDoc(getMetaDoc(), { seededAt: new Date().toISOString(), seedVersion: 1 }, { merge: true });
+            return;
+          }
+
+          const demo = createInitialDemoData();
+          await setDoc(getMetaDoc(), { seededAt: new Date().toISOString(), seedVersion: 1 });
+          const tasks = [];
+          demo.machines.forEach(m => {
+            const { id, ...data } = m;
+            tasks.push(setDoc(doc(getMachinesCol(), id), data));
+          });
+          demo.reservations.forEach(r => {
+            const { id, ...data } = r;
+            tasks.push(setDoc(doc(getReservationsCol(), id), data));
+          });
+          tasks.push(setDoc(getSharedSettingsDoc(), {
+            machineRowHeight: demo.settings.machineRowHeight,
+            gridDensity: demo.settings.gridDensity,
+            machineBorders: demo.settings.machineBorders,
+            customColors: demo.settings.customColors,
+            updatedAt: new Date().toISOString()
+          }));
+          await Promise.all(tasks);
+        } catch (err) {
+          console.error('初期サンプル投入エラー:', err);
+        }
+      }
+
+      async function resetAllToDemoData() {
+        const demo = createInitialDemoData();
+        if (!isCloudConnected || !currentUser || !db) {
+          state.machines = demo.machines;
+          state.reservations = demo.reservations;
+          state.settings = {
+            ...state.settings,
+            machineRowHeight: demo.settings.machineRowHeight,
+            gridDensity: demo.settings.gridDensity,
+            machineBorders: demo.settings.machineBorders,
+            customColors: demo.settings.customColors
+          };
+          return true;
+        }
+        try {
+          setSyncStatus('saving', '初期サンプルデータに戻しています...');
+          const [mSnap, rSnap] = await Promise.all([
+            getDocs(getMachinesCol()),
+            getDocs(getReservationsCol())
+          ]);
+          const delTasks = [];
+          mSnap.forEach(d => delTasks.push(deleteDoc(doc(getMachinesCol(), d.id))));
+          rSnap.forEach(d => delTasks.push(deleteDoc(doc(getReservationsCol(), d.id))));
+          await Promise.all(delTasks);
+
+          const addTasks = [];
+          demo.machines.forEach(m => {
+            const { id, ...data } = m;
+            addTasks.push(setDoc(doc(getMachinesCol(), id), data));
+          });
+          demo.reservations.forEach(r => {
+            const { id, ...data } = r;
+            addTasks.push(setDoc(doc(getReservationsCol(), id), data));
+          });
+          addTasks.push(setDoc(getSharedSettingsDoc(), {
+            machineRowHeight: demo.settings.machineRowHeight,
+            gridDensity: demo.settings.gridDensity,
+            machineBorders: demo.settings.machineBorders,
+            customColors: demo.settings.customColors,
+            updatedAt: new Date().toISOString()
+          }));
+          addTasks.push(setDoc(getMetaDoc(), {
+            seededAt: new Date().toISOString(),
+            seedVersion: 1
+          }));
+          await Promise.all(addTasks);
+          setSyncStatus('synced');
+          return true;
+        } catch (err) {
+          console.error('初期化エラー:', err);
+          setSyncStatus('error', '初期化に失敗しました');
+          showToast('データの初期化に失敗しました');
+          return false;
+        }
+      }
+
+      function handleRemoteUpdate(hasRemoteChange) {
+        if (dragState || (dragCreateState && dragCreateState.dragging)) {
+          pendingRemoteRender = true;
+          return;
+        }
+        renderAll();
+        if (!document.getElementById('machineModal').classList.contains('hidden')) {
+          renderMachineManageList();
+        }
+        if (!document.getElementById('settingsModal').classList.contains('hidden') &&
+            (!document.activeElement || document.activeElement.id !== 'machineBandSlider')) {
+          renderSettingsModal();
+        }
+        if (activeQuickResId) {
+          const exists = state.reservations.some(r => r.id === activeQuickResId);
+          if (!exists) {
+            closeQuickPopover();
+            showToast('表示中の予約が他の端末で削除されました');
+          } else {
+            renderQuickPopover();
+          }
+        }
+        if (hasRemoteChange) {
+          const nowMs = Date.now();
+          if (nowMs - lastRemoteToastAt > 2500) {
+            lastRemoteToastAt = nowMs;
+            showToast('他の端末の変更を反映しました');
+          }
+        }
+      }
+
+      function subscribeRealtimeData() {
+        if (!isCloudConnected || !currentUser || !db) return;
+
+        unsubscribers.forEach(fn => {
+          try {
+            fn();
+          } catch (_) {}
+        });
+        unsubscribers = [];
+
+        // 1. 機器一覧のリアルタイム監視
+        unsubscribers.push(onSnapshot(
+          getMachinesCol(),
+          (snapshot) => {
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              list.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            list.sort((a, b) => (a.order ?? a.createdAt ?? 0) - (b.order ?? b.createdAt ?? 0) || String(a.id).localeCompare(String(b.id)));
+            const isRemote = hasLoadedMachines && !snapshot.metadata.hasPendingWrites && snapshot.docChanges().length > 0;
+            state.machines = list;
+            hasLoadedMachines = true;
+            if (hasLoadedReservations) state.isLoading = false;
+            setSyncStatus('synced');
+            handleRemoteUpdate(isRemote);
+          },
+          (error) => {
+            console.error('機器データ監視エラー:', error);
+            setSyncStatus('error', '機器データの同期エラーが発生しました');
+          }
+        ));
+
+        // 2. 予約一覧のリアルタイム監視
+        unsubscribers.push(onSnapshot(
+          getReservationsCol(),
+          (snapshot) => {
+            const list = [];
+            snapshot.forEach((docSnap) => {
+              list.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            const isRemote = hasLoadedReservations && !snapshot.metadata.hasPendingWrites && snapshot.docChanges().length > 0;
+            state.reservations = list;
+            hasLoadedReservations = true;
+            if (hasLoadedMachines) state.isLoading = false;
+            setSyncStatus('synced');
+            handleRemoteUpdate(isRemote);
+            if (!document.getElementById('reservationModal').classList.contains('hidden')) {
+              validateReservationForm();
+            }
+          },
+          (error) => {
+            console.error('予約データ監視エラー:', error);
+            setSyncStatus('error', '予約データの同期エラーが発生しました');
+          }
+        ));
+
+        // 3. 共有表示設定のリアルタイム監視
+        unsubscribers.push(onSnapshot(
+          getSharedSettingsDoc(),
+          (docSnap) => {
+            if (!docSnap.exists()) return;
+            const d = docSnap.data();
+            const isRemote = !docSnap.metadata.hasPendingWrites;
+            if (typeof d.machineRowHeight === 'number') {
+              state.settings.machineRowHeight = Math.max(44, Math.min(160, d.machineRowHeight));
+            }
+            if (['light', 'normal', 'dark'].includes(d.gridDensity)) {
+              state.settings.gridDensity = d.gridDensity;
+            }
+            if (d.machineBorders && typeof d.machineBorders === 'object') {
+              state.settings.machineBorders = d.machineBorders;
+            }
+            if (Array.isArray(d.customColors)) {
+              state.settings.customColors = d.customColors;
+            }
+            if (isRemote && !(dragState || (dragCreateState && dragCreateState.dragging))) {
+              renderAll();
+              if (!document.getElementById('settingsModal').classList.contains('hidden') &&
+                  (!document.activeElement || document.activeElement.id !== 'machineBandSlider')) {
+                renderSettingsModal();
+              }
+            }
+          },
+          (error) => {
+            console.error('共有設定監視エラー:', error);
+          }
+        ));
+
+        // 4. 個人設定（前回入力名・ズーム倍率）の監視
+        unsubscribers.push(onSnapshot(
+          getUserPrefsDoc(),
+          (docSnap) => {
+            if (!docSnap.exists()) return;
+            const d = docSnap.data();
+            if (typeof d.lastUser === 'string') state.lastUser = d.lastUser;
+            if (typeof d.zoomPercent === 'number' &&
+                (!document.activeElement || document.activeElement.id !== 'zoomSlider')) {
+              state.settings.zoomPercent = Math.max(50, Math.min(300, d.zoomPercent));
+              renderTimeline();
+            }
+          },
+          (error) => {
+            console.error('個人設定監視エラー:', error);
+          }
+        ));
+      }
+
+      async function initFirebaseAndSync() {
+        if (!firebaseConfig) {
+          state.isLoading = false;
+          const demo = createInitialDemoData();
+          state.machines = demo.machines;
+          state.reservations = demo.reservations;
+          state.settings = {
+            ...state.settings,
+            machineRowHeight: demo.settings.machineRowHeight,
+            gridDensity: demo.settings.gridDensity,
+            machineBorders: demo.settings.machineBorders,
+            customColors: demo.settings.customColors
+          };
+          document.getElementById('currentUserIdLabel').textContent = '一時モード（未接続）';
+          setSyncStatus('offline');
+          renderAll();
+          scrollToNow(false);
+          return;
+        }
+
+        try {
+          setSyncStatus('connecting');
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          const cred = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
+            ? await signInWithCustomToken(auth, __initial_auth_token)
+            : await signInAnonymously(auth);
+
+          currentUser = cred.user;
+          if (!currentUser) {
+            setSyncStatus('error', '認証に失敗しました');
+            return;
+          }
+
+          isCloudConnected = true;
+          document.getElementById('currentUserIdLabel').textContent = currentUser.uid;
+
+          subscribeRealtimeData();
+          await ensureInitialDemoData();
+          scrollToNow(false);
+        } catch (err) {
+          console.error('Firebase初期化エラー:', err);
+          state.isLoading = false;
+          document.getElementById('currentUserIdLabel').textContent = '接続失敗';
+          setSyncStatus('error', '共有サーバーへの接続に失敗しました。通信環境をご確認ください。');
+          renderAll();
+        }
+      }
+
+      // ==========================================
+      // 描画処理
+      // ==========================================
+      function renderAll() {
+        const now = new Date();
+        const clockEl = document.getElementById('headerClock');
+        if (clockEl) clockEl.textContent = formatHeaderClock(now);
+        renderStatusCards();
+        renderTimeline();
+      }
+
+      // 1. 現在の稼働状況カード（コンパクト表示）
+      function renderStatusCards() {
+        const grid = document.getElementById('machineStatusGrid');
+        const summaryBadge = document.getElementById('statusSummaryBadge');
+        const now = new Date();
+
+        if (state.isLoading) {
+          grid.innerHTML = `
+            <div class="col-span-full bg-white border border-slate-200 rounded-xl p-4 text-center text-xs sm:text-sm text-slate-500 flex items-center justify-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+              <span>共有データを読み込み中...</span>
+            </div>
+          `;
+          summaryBadge.textContent = '読込中';
+          return;
+        }
+
+        if (state.machines.length === 0) {
+          grid.innerHTML = `
+            <div class="col-span-full bg-white border border-slate-200 rounded-xl p-4 text-center text-xs sm:text-sm text-slate-500">
+              機器が登録されていません。ヘッダーの「機器管理」から追加してください。
+            </div>
+          `;
+          summaryBadge.textContent = '機器 0 台';
+          return;
+        }
+
+        let freeCount = 0;
+        const html = state.machines.map(m => {
+          const st = getMachineStatus(m.id, now);
+          if (!st.isBusy) freeCount++;
+          const b = getMachineBorder(m.id);
+          const borderStyle = `border: ${b.width}px ${b.style} ${b.color};`;
+
+          const badgeHtml = st.isBusy
+            ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold shrink-0 leading-none"><span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>使用中</span>`
+            : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0 leading-none"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>現在空き</span>`;
+
+          const untilLabel = st.isBusy && st.activeRes
+            ? `<span class="text-[10px] font-mono text-orange-700 font-semibold shrink-0">〜${formatMDHM(new Date(st.activeRes.endISO))}</span>`
+            : '';
+
+          let detailLine = '';
+          if (st.isBusy && st.activeRes) {
+            const r = st.activeRes;
+            const summary = [r.userName, r.condition, r.note].filter(Boolean).join(' / ');
+            detailLine = `<div class="text-[11px] text-slate-700 truncate" title="${escapeHtml(summary)}">
+              <span class="font-semibold">${escapeHtml(r.userName)}</span>${r.condition ? ` <span class="text-slate-600">(${escapeHtml(r.condition)})</span>` : ''}${r.note ? ` <span class="text-[10px] text-slate-500">・${escapeHtml(r.note)}</span>` : ''}
+            </div>`;
+          } else if (st.nextUpcoming) {
+            const u = st.nextUpcoming;
+            detailLine = `<div class="text-[10px] text-slate-500 truncate" title="${escapeHtml(u.userName)} ${escapeHtml(u.condition || '')}">
+              次予約: <span class="font-mono">${formatMDHM(new Date(u.startISO))}</span>〜 ${escapeHtml(u.userName)}
+            </div>`;
+          } else {
+            detailLine = `<div class="text-[10px] text-slate-400 truncate">以降の予定はありません</div>`;
+          }
+
+          const nextFreeText = st.isBusy
+            ? `次空き: <span class="font-mono font-semibold text-emerald-700">${formatMDHM(st.nextFreeDate)}〜</span>`
+            : `<span class="text-emerald-700 font-semibold">今すぐ利用可能</span>`;
+
+          return `
+            <div class="bg-white rounded-xl p-2.5 shadow-sm flex flex-col gap-1.5 min-w-0" style="${borderStyle}">
+              <div class="flex items-center gap-2 min-w-0">
+                ${renderMachineThumbHtml(m.photoDataUrl, 'w-10 h-10', 'w-5 h-5 text-slate-400')}
+                <div class="flex-1 min-w-0 space-y-0.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    ${badgeHtml}
+                    <span class="text-xs font-bold text-slate-900 truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
+                    ${untilLabel}
+                  </div>
+                  ${detailLine}
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                <div class="text-[10px] text-slate-600 truncate">${nextFreeText}</div>
+                <button type="button" data-quick-book-machine="${escapeHtml(m.id)}" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shrink-0 transition cursor-pointer">
+                  ${st.isBusy ? '次枠を予約' : '今すぐ予約'}
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        grid.innerHTML = html;
+        summaryBadge.textContent = `空き ${freeCount} / ${state.machines.length} 台`;
+        summaryBadge.className = freeCount > 0
+          ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800'
+          : 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-100 text-orange-800';
+
+        // ワンタップ予約ボタン
+        grid.querySelectorAll('[data-quick-book-machine]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const machineId = btn.getAttribute('data-quick-book-machine');
+            const st = getMachineStatus(machineId, new Date());
+            const start = st.isBusy ? new Date(st.nextFreeDate.getTime()) : ceilTo30Min(new Date());
+            const end = new Date(start.getTime() + 2 * MS_HOUR);
+            openReservationModal({ machineId, start, end });
+          });
+        });
+      }
+
+      // 予約帯の表示色を決定
+      function getReservationStyleColors(res, nowMs) {
+        const custom = normalizeHex(res.color);
+        if (custom) {
+          return {
+            bg: custom,
+            border: darkenHex(custom, 0.22),
+            text: getContrastTextColor(custom)
+          };
+        }
+        const rs = new Date(res.startISO).getTime();
+        const re = new Date(res.endISO).getTime();
+        if (rs <= nowMs && nowMs < re) {
+          return { bg: '#f97316', border: '#c2410c', text: '#ffffff' }; // 使用中（オレンジ）
+        }
+        if (re <= nowMs) {
+          return { bg: '#94a3b8', border: '#64748b', text: '#ffffff' }; // 終了済み（スレート）
+        }
+        return { bg: '#3b82f6', border: '#1d4ed8', text: '#ffffff' }; // 今後の予約（ブルー）
+      }
+
+      // グリッド線の色セット取得
+      function getGridLineColors() {
+        const d = state.settings.gridDensity;
+        if (d === 'light') {
+          return { hour: '#f1f5f9', sixHour: '#e2e8f0', day: '#cbd5e1' };
+        }
+        if (d === 'dark') {
+          return { hour: '#cbd5e1', sixHour: '#94a3b8', day: '#475569' };
+        }
+        return { hour: '#e2e8f0', sixHour: '#cbd5e1', day: '#64748b' };
+      }
+
+      // 2. タイムライン（ガントチャート）描画
+      function renderTimeline() {
+        const canvas = document.getElementById('timelineCanvas');
+        if (!canvas) return;
+
+        // ツールバーUI状態同期
+        document.querySelectorAll('.range-days-btn').forEach(btn => {
+          const days = Number(btn.getAttribute('data-range-days'));
+          if (days === state.rangeDays) {
+            btn.className = 'range-days-btn px-2 py-1 rounded text-xs font-semibold bg-blue-600 text-white cursor-pointer';
+          } else {
+            btn.className = 'range-days-btn px-2 py-1 rounded text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer';
+          }
+        });
+
+        const zoomSlider = document.getElementById('zoomSlider');
+        const zoomLabel = document.getElementById('zoomLabel');
+        if (zoomSlider && document.activeElement !== zoomSlider) {
+          zoomSlider.value = String(state.settings.zoomPercent);
+        }
+        if (zoomLabel) zoomLabel.textContent = `${state.settings.zoomPercent}%`;
+
+        document.querySelectorAll('.row-height-btn').forEach(btn => {
+          const key = btn.getAttribute('data-row-height');
+          const targetPx = ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : 82;
+          if (Math.abs(state.settings.machineRowHeight - targetPx) <= 3) {
+            btn.className = 'row-height-btn px-2 py-1 rounded text-[11px] font-semibold bg-blue-600 text-white cursor-pointer';
+          } else {
+            btn.className = 'row-height-btn px-2 py-1 rounded text-[11px] font-medium text-slate-600 hover:bg-slate-100 cursor-pointer';
+          }
+        });
+
+        const now = new Date();
+        const nowMs = now.getTime();
+        const viewStartMs = state.viewStartDate.getTime();
+        const totalHours = state.rangeDays * 24;
+        const viewEndMs = viewStartMs + totalHours * MS_HOUR;
+
+        const rangeEndDate = new Date(viewEndMs - 1);
+        const rangeLabel = document.getElementById('timelineRangeLabel');
+        if (rangeLabel) {
+          rangeLabel.textContent = `${formatMD(state.viewStartDate)}(${WEEKDAYS[state.viewStartDate.getDay()]}) 〜 ${formatMD(rangeEndDate)}(${WEEKDAYS[rangeEndDate.getDay()]})`;
+        }
+
+        const pxPerHour = BASE_PX_PER_HOUR * (state.settings.zoomPercent / 100);
+        const totalWidth = Math.max(480, Math.round(totalHours * pxPerHour));
+        const rowHeight = state.settings.machineRowHeight;
+        const gridColors = getGridLineColors();
+
+        lastTimelineMetrics = { totalWidth, viewStartMs, viewEndMs };
+
+        // 日付・時刻ヘッダー生成
+        let dayHeadersHtml = '';
+        let hourTicksHtml = '';
+        let verticalGridHtml = '';
+        const stepHours = state.settings.zoomPercent >= 160 ? 2 : (state.settings.zoomPercent >= 80 ? 3 : 6);
+
+        for (let d = 0; d < state.rangeDays; d++) {
+          const dayDate = addDays(state.viewStartDate, d);
+          const dayLeft = d * 24 * pxPerHour;
+          const dayWidth = 24 * pxPerHour;
+          const wd = dayDate.getDay();
+          const isToday = dayDate.toDateString() === now.toDateString();
+          const wdColor = wd === 0 ? 'text-red-600' : (wd === 6 ? 'text-blue-600' : 'text-slate-700');
+          const bgCls = isToday ? 'bg-blue-50/90' : (wd === 0 || wd === 6 ? 'bg-slate-50' : 'bg-white');
+
+          dayHeadersHtml += `
+            <div class="absolute top-0 bottom-0 border-l ${bgCls} px-1.5 flex items-center gap-1 overflow-hidden" style="left:${dayLeft}px; width:${dayWidth}px; border-left-color:${gridColors.day};">
+              <span class="text-[11px] font-bold ${isToday ? 'text-blue-700' : wdColor} whitespace-nowrap">${formatMD(dayDate)} (${WEEKDAYS[wd]})</span>
+              ${isToday ? '<span class="px-1 py-0 rounded bg-blue-600 text-white text-[9px] font-bold leading-tight">今日</span>' : ''}
+            </div>
+          `;
+
+          for (let h = 0; h < 24; h++) {
+            const left = (d * 24 + h) * pxPerHour;
+            if (h === 0) {
+              verticalGridHtml += `<div class="absolute top-0 bottom-0 pointer-events-none" style="left:${left}px; border-left:1.5px solid ${gridColors.day};"></div>`;
+            } else if (h % 6 === 0) {
+              verticalGridHtml += `<div class="absolute top-0 bottom-0 pointer-events-none" style="left:${left}px; border-left:1px solid ${gridColors.sixHour};"></div>`;
+            } else if (pxPerHour >= 14) {
+              verticalGridHtml += `<div class="absolute top-0 bottom-0 pointer-events-none" style="left:${left}px; border-left:1px solid ${gridColors.hour};"></div>`;
+            }
+
+            if (h % stepHours === 0) {
+              hourTicksHtml += `<span class="absolute top-0 bottom-0 flex items-center pl-1 text-[10px] font-mono text-slate-500 whitespace-nowrap" style="left:${left}px;">${pad2(h)}:00</span>`;
+            }
+          }
+        }
+
+        // 現在時刻インジケーター（赤い縦線）
+        let nowIndicatorHtml = '';
+        let nowHeaderBadgeHtml = '';
+        if (nowMs >= viewStartMs && nowMs <= viewEndMs) {
+          const nowLeft = ((nowMs - viewStartMs) / (viewEndMs - viewStartMs)) * totalWidth;
+          nowIndicatorHtml = `<div class="now-line" style="left:${nowLeft}px;"></div>`;
+          nowHeaderBadgeHtml = `<div class="absolute bottom-0 -translate-x-1/2 px-1 py-0.5 rounded-t bg-red-500 text-white text-[9px] font-bold leading-none z-20 pointer-events-none" style="left:${nowLeft}px;">NOW</div>`;
+        }
+
+        // 各機器行生成
+        let rowsHtml = '';
+        if (state.machines.length === 0) {
+          rowsHtml = `
+            <div class="p-8 text-center text-sm text-slate-500">
+              ${state.isLoading ? '共有データを読み込み中...' : '表示する機器がありません。「機器管理」から機器を追加してください。'}
+            </div>
+          `;
+        } else {
+          rowsHtml = state.machines.map(m => {
+            const b = getMachineBorder(m.id);
+            const rowBorderStyle = `border-top:${b.width}px ${b.style} ${b.color}; border-bottom:${b.width}px ${b.style} ${b.color};`;
+            const leftBorderStyle = `border-left:${Math.max(2, b.width)}px ${b.style} ${b.color};`;
+
+            // 機器帯の太さに応じて左列のレイアウトを調整
+            const isThinRow = rowHeight < 60;
+            const thumbSize = isThinRow ? 'w-7 h-7' : 'w-9 h-9';
+            const thumbIcon = isThinRow ? 'w-4 h-4 text-slate-400' : 'w-5 h-5 text-slate-400';
+
+            // 当該機器の予約ブロック描画
+            const resList = state.reservations
+              .filter(r => r.machineId === m.id)
+              .sort((a, b2) => new Date(a.startISO).getTime() - new Date(b2.startISO).getTime());
+
+            const blocksHtml = resList.map(r => {
+              const rs = new Date(r.startISO).getTime();
+              const re = new Date(r.endISO).getTime();
+              if (re <= viewStartMs || rs >= viewEndMs) return '';
+
+              const clampedStart = Math.max(rs, viewStartMs);
+              const clampedEnd = Math.min(re, viewEndMs);
+              const leftPx = ((clampedStart - viewStartMs) / (viewEndMs - viewStartMs)) * totalWidth;
+              const widthPx = Math.max(12, ((clampedEnd - clampedStart) / (viewEndMs - viewStartMs)) * totalWidth);
+
+              const col = getReservationStyleColors(r, nowMs);
+              const isSelected = activeQuickResId === r.id;
+              const isClippedLeft = rs < viewStartMs;
+              const isClippedRight = re > viewEndMs;
+
+              const tooltip = [
+                `${m.name}`,
+                `使用者: ${r.userName}`,
+                r.condition ? `条件: ${r.condition}` : '',
+                r.note ? `備考: ${r.note}` : '',
+                `時間: ${formatMDHM(new Date(rs))} 〜 ${formatMDHM(new Date(re))} (${formatDurationJa(re - rs)})`
+              ].filter(Boolean).join('\n');
+
+              // 行の高さに応じて1行 / 2行 / 3行（備考小文字）を最適化
+              const availH = rowHeight - 10;
+              let innerHtml = '';
+              if (availH < 48) {
+                // 極細：1行横並び
+                const oneLine = [r.userName, r.condition, r.note].filter(Boolean).join(' · ');
+                innerHtml = `<div class="text-[11px] font-bold truncate leading-tight">${escapeHtml(oneLine)}</div>`;
+              } else if (availH < 66) {
+                // 細い〜標準下部：2行（備考がある場合は条件行の末尾に小文字で表示）
+                innerHtml = `
+                  <div class="text-[11px] font-bold truncate leading-tight">${escapeHtml(r.userName)}</div>
+                  <div class="text-[10px] opacity-95 truncate leading-tight">${escapeHtml(r.condition || formatMDHM(new Date(rs)) + '〜')}${r.note ? ` <span class="opacity-85">・${escapeHtml(r.note)}</span>` : ''}</div>
+                `;
+              } else {
+                // 標準〜特大：3行（備考を小さい10px文字で専用行表示）
+                innerHtml = `
+                  <div class="text-[11px] sm:text-xs font-bold truncate leading-tight">${escapeHtml(r.userName)}</div>
+                  <div class="text-[10px] sm:text-[11px] font-medium opacity-95 truncate leading-tight">${escapeHtml(r.condition || '')}</div>
+                  ${r.note ? `<div class="text-[10px] opacity-90 truncate leading-tight">${escapeHtml(r.note)}</div>` : ''}
+                `;
+              }
+
+              const leftRadius = isClippedLeft ? 'rounded-l-none' : 'rounded-l-md';
+              const rightRadius = isClippedRight ? 'rounded-r-none' : 'rounded-r-md';
+
+              return `
+                <div
+                  class="res-block ${isSelected ? 'is-selected' : ''} ${leftRadius} ${rightRadius} absolute top-[5px] bottom-[5px] px-2 flex flex-col justify-center overflow-hidden cursor-grab border"
+                  data-res-id="${escapeHtml(r.id)}"
+                  data-machine-id="${escapeHtml(m.id)}"
+                  tabindex="0"
+                  role="button"
+                  title="${escapeHtml(tooltip)}"
+                  style="left:${leftPx}px; width:${widthPx}px; background-color:${col.bg}; border-color:${col.border}; color:${col.text};"
+                >
+                  ${!isClippedLeft ? '<div class="res-resize-handle left" data-resize="left" title="ドラッグして開始時刻を変更"></div>' : ''}
+                  <div class="pointer-events-none min-w-0 px-0.5">${innerHtml}</div>
+                  ${!isClippedRight ? '<div class="res-resize-handle right" data-resize="right" title="ドラッグして終了時刻を変更"></div>' : ''}
+                </div>
+              `;
+            }).join('');
+
+            return `
+              <div class="timeline-row flex bg-white" data-row-machine-id="${escapeHtml(m.id)}" style="${rowBorderStyle} height:${rowHeight}px;">
+                <div class="tl-left-col sticky left-0 z-20 bg-white border-r border-slate-200 px-2 flex items-center gap-2 shrink-0 overflow-hidden" style="${leftBorderStyle}">
+                  ${renderMachineThumbHtml(m.photoDataUrl, thumbSize, thumbIcon)}
+                  <div class="min-w-0 flex-1">
+                    <div class="text-[11px] sm:text-xs font-bold text-slate-900 truncate leading-tight" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
+                    ${!isThinRow && m.memo ? `<div class="text-[10px] text-slate-500 truncate leading-tight mt-0.5 hidden sm:block" title="${escapeHtml(m.memo)}">${escapeHtml(m.memo)}</div>` : ''}
+                  </div>
+                </div>
+                <div class="timeline-track relative shrink-0" data-track-machine-id="${escapeHtml(m.id)}" style="width:${totalWidth}px; height:100%;">
+                  ${verticalGridHtml}
+                  ${nowIndicatorHtml}
+                  ${blocksHtml}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        canvas.innerHTML = `
+          <div class="flex flex-col" style="width:max-content; min-width:100%;">
+            <!-- 日付・時間軸ヘッダー -->
+            <div class="flex border-b border-slate-300 bg-white sticky top-0 z-20">
+              <div class="tl-left-col sticky left-0 z-30 bg-slate-50 border-r border-slate-200 px-2.5 flex items-center shrink-0">
+                <span class="text-[11px] font-bold text-slate-600">機器</span>
+              </div>
+              <div class="relative shrink-0" style="width:${totalWidth}px;">
+                <div class="relative h-6 border-b border-slate-200">${dayHeadersHtml}</div>
+                <div class="relative h-5 bg-slate-50/70">${hourTicksHtml}${nowHeaderBadgeHtml}</div>
+              </div>
+            </div>
+
+            <!-- 機器行一覧 -->
+            <div class="flex flex-col gap-[3px] py-[2px] bg-slate-100/70">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+
+        bindTimelineInteractions(canvas);
+      }
+
+      // タイムライン上のドラッグ・クリック・スライド作成イベント登録
+      function bindTimelineInteractions(canvas) {
+        // 1. 既存予約ブロック：ドラッグ移動・端リサイズ・クリックでクイックバー・ダブルクリックで編集
+        canvas.querySelectorAll('.res-block').forEach(block => {
+          block.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            e.stopPropagation();
+
+            const resId = block.getAttribute('data-res-id');
+            const res = state.reservations.find(r => r.id === resId);
+            if (!res) return;
+
+            const resizeTarget = e.target.closest('.res-resize-handle');
+            const mode = resizeTarget
+              ? (resizeTarget.getAttribute('data-resize') === 'left' ? 'resize-left' : 'resize-right')
+              : 'move';
+
+            const trackEl = block.closest('.timeline-track');
+            const trackRect = trackEl.getBoundingClientRect();
+
+            dragState = {
+              pointerId: e.pointerId,
+              resId,
+              blockEl: block,
+              mode,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              trackLeft: trackRect.left,
+              origMachineId: res.machineId,
+              newMachineId: res.machineId,
+              origStartMs: new Date(res.startISO).getTime(),
+              origEndMs: new Date(res.endISO).getTime(),
+              newStartMs: new Date(res.startISO).getTime(),
+              newEndMs: new Date(res.endISO).getTime(),
+              moved: false,
+              hasConflict: false,
+              tooltipEl: null
+            };
+
+            try {
+              block.setPointerCapture(e.pointerId);
+            } catch (_) {}
+          });
+
+          block.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            const resId = block.getAttribute('data-res-id');
+            const res = state.reservations.find(r => r.id === resId);
+            if (res) {
+              closeQuickPopover();
+              openReservationModal({ reservation: res });
+            }
+          });
+
+          block.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              const resId = block.getAttribute('data-res-id');
+              openQuickPopover(resId, block);
+            }
+          });
+        });
+
+        // 2. 空き時間帯トラック：クリック＆スライドで新規予約作成（スマホは長押しスライド or 短タップ）
+        canvas.querySelectorAll('.timeline-track').forEach(track => {
+          track.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return;
+            if (e.target.closest('.res-block')) return;
+
+            const machineId = track.getAttribute('data-track-machine-id');
+            const trackRect = track.getBoundingClientRect();
+            const { totalWidth, viewStartMs, viewEndMs } = lastTimelineMetrics;
+            if (totalWidth <= 0) return;
+
+            const relX = Math.max(0, Math.min(totalWidth, e.clientX - trackRect.left));
+            const rawMs = viewStartMs + (relX / totalWidth) * (viewEndMs - viewStartMs);
+            const anchorMs = Math.round(rawMs / MS_30MIN) * MS_30MIN;
+            const clickStartMs = Math.floor(rawMs / MS_30MIN) * MS_30MIN;
+
+            closeQuickPopover();
+
+            const isTouch = e.pointerType === 'touch';
+            dragCreateState = {
+              pointerId: e.pointerId,
+              trackEl: track,
+              trackLeft: trackRect.left,
+              machineId,
+              startClientX: e.clientX,
+              startClientY: e.clientY,
+              anchorMs,
+              clickStartMs,
+              selStartMs: anchorMs,
+              selEndMs: anchorMs + MS_30MIN,
+              dragging: false,
+              armed: !isTouch,
+              longPressTimer: null,
+              previewEl: null,
+              hasConflict: false
+            };
+
+            if (isTouch) {
+              dragCreateState.longPressTimer = setTimeout(() => {
+                if (dragCreateState && dragCreateState.pointerId === e.pointerId) {
+                  dragCreateState.armed = true;
+                  dragCreateState.dragging = true;
+                  updateDragCreatePreview(e.clientX);
+                }
+              }, 260);
+            }
+          });
+        });
+      }
+
+      // 予約ドラッグ用フローティングラベル
+      function ensureDragTooltip() {
+        let el = document.getElementById('dragFloatingTooltip');
+        if (!el) {
+          el = document.createElement('div');
+          el.id = 'dragFloatingTooltip';
+          el.className = 'fixed z-50 px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-mono font-semibold shadow-lg pointer-events-none whitespace-nowrap';
+          document.body.appendChild(el);
+        }
+        return el;
+      }
+
+      function removeDragTooltip() {
+        const el = document.getElementById('dragFloatingTooltip');
+        if (el) el.remove();
+      }
+
+      function updateDragCreatePreview(clientX) {
+        const dcs = dragCreateState;
+        if (!dcs) return;
+        const { totalWidth, viewStartMs, viewEndMs } = lastTimelineMetrics;
+        if (totalWidth <= 0) return;
+
+        const relX = Math.max(0, Math.min(totalWidth, clientX - dcs.trackLeft));
+        const rawMs = viewStartMs + (relX / totalWidth) * (viewEndMs - viewStartMs);
+        const curMs = Math.round(rawMs / MS_30MIN) * MS_30MIN;
+
+        let startMs = Math.min(dcs.anchorMs, curMs);
+        let endMs = Math.max(dcs.anchorMs, curMs);
+        if (endMs - startMs < MS_30MIN) {
+          if (curMs >= dcs.anchorMs) {
+            endMs = startMs + MS_30MIN;
+          } else {
+            startMs = endMs - MS_30MIN;
+          }
+        }
+        startMs = Math.max(viewStartMs, startMs);
+        endMs = Math.min(viewEndMs, endMs);
+
+        dcs.selStartMs = startMs;
+        dcs.selEndMs = endMs;
+
+        const conflict = findOverlappingReservation(dcs.machineId, new Date(startMs), new Date(endMs));
+        dcs.hasConflict = !!conflict;
+
+        if (!dcs.previewEl) {
+          dcs.previewEl = document.createElement('div');
+          dcs.previewEl.className = 'slide-create-preview';
+          dcs.trackEl.appendChild(dcs.previewEl);
+        }
+
+        const leftPx = ((startMs - viewStartMs) / (viewEndMs - viewStartMs)) * totalWidth;
+        const widthPx = Math.max(12, ((endMs - startMs) / (viewEndMs - viewStartMs)) * totalWidth);
+        dcs.previewEl.style.left = `${leftPx}px`;
+        dcs.previewEl.style.width = `${widthPx}px`;
+        dcs.previewEl.classList.toggle('is-conflict', dcs.hasConflict);
+        dcs.previewEl.textContent = dcs.hasConflict
+          ? '重複あり'
+          : `${formatDurationJa(endMs - startMs)}`;
+
+        const tip = ensureDragTooltip();
+        tip.classList.toggle('bg-red-600', dcs.hasConflict);
+        tip.classList.toggle('bg-slate-900', !dcs.hasConflict);
+        tip.textContent = dcs.hasConflict
+          ? `重複あり: ${formatMDHM(new Date(startMs))} 〜 ${formatMDHM(new Date(endMs))}`
+          : `新規予約: ${formatMDHM(new Date(startMs))} 〜 ${formatMDHM(new Date(endMs))} (${formatDurationJa(endMs - startMs)})`;
+        tip.style.left = `${Math.min(window.innerWidth - 260, Math.max(8, clientX + 12))}px`;
+        tip.style.top = `${Math.max(8, dcs.startClientY - 38)}px`;
+      }
+
+      function cleanupDragCreate() {
+        if (dragCreateState) {
+          clearTimeout(dragCreateState.longPressTimer);
+          if (dragCreateState.previewEl) {
+            dragCreateState.previewEl.remove();
+          }
+          dragCreateState = null;
+        }
+        removeDragTooltip();
+      }
+
+      // グローバル pointermove（予約ドラッグ移動/伸縮 ＆ 空き帯スライド作成）
+      function handleGlobalPointerMove(e) {
+        if (dragState && e.pointerId === dragState.pointerId) {
+          const ds = dragState;
+          const dx = e.clientX - ds.startClientX;
+          const dy = e.clientY - ds.startClientY;
+          if (!ds.moved && Math.hypot(dx, dy) < 5) return;
+
+          if (!ds.moved) {
+            ds.moved = true;
+            closeQuickPopover();
+            ds.blockEl.classList.add('is-dragging');
+          }
+
+          const { totalWidth, viewStartMs, viewEndMs } = lastTimelineMetrics;
+          if (totalWidth <= 0) return;
+
+          const msPerPx = (viewEndMs - viewStartMs) / totalWidth;
+          const deltaMs = Math.round((dx * msPerPx) / MS_30MIN) * MS_30MIN;
+
+          if (ds.mode === 'move') {
+            const dur = ds.origEndMs - ds.origStartMs;
+            ds.newStartMs = ds.origStartMs + deltaMs;
+            ds.newEndMs = ds.newStartMs + dur;
+
+            // 上下ドラッグで他機器へ移動
+            const rowEls = document.querySelectorAll('.timeline-row');
+            let targetMachineId = ds.origMachineId;
+            let targetTrackEl = ds.blockEl.closest('.timeline-track');
+            rowEls.forEach(row => {
+              const rect = row.getBoundingClientRect();
+              if (e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                targetMachineId = row.getAttribute('data-row-machine-id');
+                targetTrackEl = row.querySelector('.timeline-track');
+              }
+            });
+            ds.newMachineId = targetMachineId;
+            if (targetTrackEl && ds.blockEl.parentElement !== targetTrackEl) {
+              targetTrackEl.appendChild(ds.blockEl);
+            }
+          } else if (ds.mode === 'resize-left') {
+            const candidate = ds.origStartMs + deltaMs;
+            ds.newStartMs = Math.min(candidate, ds.origEndMs - MS_30MIN);
+            ds.newEndMs = ds.origEndMs;
+          } else if (ds.mode === 'resize-right') {
+            const candidate = ds.origEndMs + deltaMs;
+            ds.newStartMs = ds.origStartMs;
+            ds.newEndMs = Math.max(candidate, ds.origStartMs + MS_30MIN);
+          }
+
+          const conflict = findOverlappingReservation(
+            ds.newMachineId,
+            new Date(ds.newStartMs),
+            new Date(ds.newEndMs),
+            ds.resId
+          );
+          ds.hasConflict = !!conflict;
+          ds.blockEl.classList.toggle('is-conflict', ds.hasConflict);
+
+          const clampedStart = Math.max(ds.newStartMs, viewStartMs);
+          const clampedEnd = Math.min(ds.newEndMs, viewEndMs);
+          const leftPx = ((clampedStart - viewStartMs) / (viewEndMs - viewStartMs)) * totalWidth;
+          const widthPx = Math.max(12, ((clampedEnd - clampedStart) / (viewEndMs - viewStartMs)) * totalWidth);
+          ds.blockEl.style.left = `${leftPx}px`;
+          ds.blockEl.style.width = `${widthPx}px`;
+
+          const m = state.machines.find(item => item.id === ds.newMachineId);
+          const tip = ensureDragTooltip();
+          tip.classList.toggle('bg-red-600', ds.hasConflict);
+          tip.classList.toggle('bg-slate-900', !ds.hasConflict);
+          tip.textContent = ds.hasConflict
+            ? `重複あり: ${m ? m.name : ''} (${formatMDHM(new Date(ds.newStartMs))} 〜 ${formatMDHM(new Date(ds.newEndMs))})`
+            : `${m ? m.name + ' / ' : ''}${formatMDHM(new Date(ds.newStartMs))} 〜 ${formatMDHM(new Date(ds.newEndMs))} (${formatDurationJa(ds.newEndMs - ds.newStartMs)})`;
+          tip.style.left = `${Math.min(window.innerWidth - 280, Math.max(8, e.clientX + 12))}px`;
+          tip.style.top = `${Math.max(8, e.clientY - 36)}px`;
+          return;
+        }
+
+        if (dragCreateState && e.pointerId === dragCreateState.pointerId) {
+          const dcs = dragCreateState;
+          const dx = e.clientX - dcs.startClientX;
+          const dy = e.clientY - dcs.startClientY;
+
+          if (!dcs.armed) {
+            // タッチスクロール中であればキャンセルしてスクロールを妨げない
+            if (Math.hypot(dx, dy) > 8) {
+              cleanupDragCreate();
+            }
+            return;
+          }
+
+          if (!dcs.dragging && Math.abs(dx) >= 6) {
+            dcs.dragging = true;
+          }
+          if (dcs.dragging) {
+            updateDragCreatePreview(e.clientX);
+          }
+        }
+      }
+
+      // グローバル pointerup / pointercancel
+      function handleGlobalPointerUp(e, isCancel = false) {
+        // A. 空き時間帯クリック＆スライド完了
+        if (dragCreateState && e.pointerId === dragCreateState.pointerId) {
+          const dcs = dragCreateState;
+          const wasDragging = dcs.dragging;
+          const machineId = dcs.machineId;
+          const startMs = dcs.selStartMs;
+          const endMs = dcs.selEndMs;
+          const clickStartMs = dcs.clickStartMs;
+          const hasConflict = dcs.hasConflict;
+
+          cleanupDragCreate();
+          if (pendingRemoteRender) {
+            pendingRemoteRender = false;
+            renderAll();
+          }
+          if (isCancel) return;
+
+          if (wasDragging) {
+            if (hasConflict) {
+              showToast('既存の予約と重複するため範囲予約を作成できませんでした');
+              return;
+            }
+            openReservationModal({
+              machineId,
+              start: new Date(startMs),
+              end: new Date(endMs)
+            });
+          } else {
+            // 単なるクリック/タップ → クリックした30分枠から+2時間（重複時は+30分）で開く
+            const start = new Date(clickStartMs);
+            const twoH = new Date(clickStartMs + 2 * MS_HOUR);
+            const end = findOverlappingReservation(machineId, start, twoH)
+              ? new Date(clickStartMs + MS_30MIN)
+              : twoH;
+            openReservationModal({ machineId, start, end });
+          }
+          return;
+        }
+
+        // B. 予約ブロックのドラッグ移動・伸縮完了
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        const ds = dragState;
+        dragState = null;
+        removeDragTooltip();
+
+        try {
+          ds.blockEl.releasePointerCapture(e.pointerId);
+        } catch (_) {}
+        ds.blockEl.classList.remove('is-dragging', 'is-conflict');
+
+        if (isCancel) {
+          renderTimeline();
+          if (pendingRemoteRender) {
+            pendingRemoteRender = false;
+            renderAll();
+          }
+          return;
+        }
+
+        // ほとんど動かなかった場合は「クリック」→ クイック操作バー表示
+        if (!ds.moved) {
+          if (activeQuickResId === ds.resId) {
+            closeQuickPopover();
+          } else {
+            openQuickPopover(ds.resId, ds.blockEl);
+          }
+          if (pendingRemoteRender) {
+            pendingRemoteRender = false;
+            renderAll();
+          }
+          return;
+        }
+
+        // ドラッグ終了 → 変更反映またはキャンセル
+        if (ds.hasConflict) {
+          renderTimeline();
+          showToast('他の予約と時間帯が重複しているため移動・変更できませんでした');
+          if (pendingRemoteRender) {
+            pendingRemoteRender = false;
+            renderAll();
+          }
+          return;
+        }
+
+        const changed =
+          ds.newMachineId !== ds.origMachineId ||
+          ds.newStartMs !== ds.origStartMs ||
+          ds.newEndMs !== ds.origEndMs;
+
+        if (changed) {
+          const idx = state.reservations.findIndex(r => r.id === ds.resId);
+          if (idx !== -1) {
+            const prevRes = { ...state.reservations[idx] };
+            const nextRes = {
+              ...prevRes,
+              machineId: ds.newMachineId,
+              startISO: new Date(ds.newStartMs).toISOString(),
+              endISO: new Date(ds.newEndMs).toISOString()
+            };
+            state.reservations[idx] = nextRes;
+            renderAll();
+            const actionLabel = ds.mode === 'move' ? '予約を移動しました' : '予約の長さを変更しました';
+
+            persistReservation(nextRes, { checkConflict: true }).then((result) => {
+              if (!result.ok) {
+                const rollbackIdx = state.reservations.findIndex(r => r.id === prevRes.id);
+                if (rollbackIdx !== -1) state.reservations[rollbackIdx] = prevRes;
+                renderAll();
+                if (result.conflict) {
+                  showToast('他の端末の予約と重複したため元に戻しました');
+                }
+              } else {
+                showToast(`${actionLabel}（${formatMDHM(new Date(ds.newStartMs))} 〜 ${formatMDHM(new Date(ds.newEndMs))}）`);
+              }
+            });
+          }
+        } else {
+          renderTimeline();
+        }
+        if (pendingRemoteRender) {
+          pendingRemoteRender = false;
+          renderAll();
+        }
+      }
+
+      function scrollToNow(smooth = true) {
+        const scroller = document.getElementById('timelineScrollContainer');
+        if (!scroller) return;
+        const { totalWidth, viewStartMs, viewEndMs } = lastTimelineMetrics;
+        const nowMs = Date.now();
+        if (totalWidth <= 0) return;
+
+        if (nowMs < viewStartMs || nowMs > viewEndMs) {
+          state.viewStartDate = addDays(startOfDay(new Date()), -1);
+          renderTimeline();
+        }
+        const m = lastTimelineMetrics;
+        const nowLeft = ((Date.now() - m.viewStartMs) / (m.viewEndMs - m.viewStartMs)) * m.totalWidth;
+        const targetScroll = Math.max(0, nowLeft - scroller.clientWidth * 0.25);
+        scroller.scrollTo({ left: targetScroll, behavior: smooth ? 'smooth' : 'auto' });
+      }
+
+      // ==========================================
+      // クイック操作ポップオーバー（長さ調整・色変更）
+      // ==========================================
+      function openQuickPopover(resId, anchorEl) {
+        activeQuickResId = resId;
+        renderTimeline();
+        renderQuickPopover('', anchorEl);
+      }
+
+      function closeQuickPopover() {
+        if (!activeQuickResId) return;
+        activeQuickResId = null;
+        const pop = document.getElementById('quickResPopover');
+        if (pop) pop.classList.add('hidden');
+        closeColorPicker();
+        renderTimeline();
+      }
+
+      function positionFloatingEl(el, anchorRect, preferredW = 300) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const rectW = Math.min(preferredW, vw - 16);
+        let left = anchorRect.left + anchorRect.width / 2 - rectW / 2;
+        left = Math.max(8, Math.min(vw - rectW - 8, left));
+        el.style.left = `${left}px`;
+        el.style.top = '0px';
+        const elH = el.offsetHeight || 220;
+        let top = anchorRect.bottom + 8;
+        if (top + elH > vh - 8) {
+          top = Math.max(8, anchorRect.top - elH - 8);
+        }
+        el.style.top = `${top}px`;
+      }
+
+      function renderQuickPopover(errorMsg = '', explicitAnchor = null) {
+        const pop = document.getElementById('quickResPopover');
+        if (!pop || !activeQuickResId) return;
+
+        const res = state.reservations.find(r => r.id === activeQuickResId);
+        if (!res) {
+          closeQuickPopover();
+          return;
+        }
+        const machine = state.machines.find(m => m.id === res.machineId);
+        const start = new Date(res.startISO);
+        const end = new Date(res.endISO);
+        const curColor = normalizeHex(res.color);
+
+        pop.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(res.userName)}${res.condition ? ` · ${escapeHtml(res.condition)}` : ''}</div>
+              <div class="text-[10px] text-slate-500 truncate">${escapeHtml(machine ? machine.name : '')}</div>
+              <div class="text-[11px] font-mono text-slate-700 mt-0.5">${formatMDHM(start)} 〜 ${formatMDHM(end)} <span class="text-slate-500">(${formatDurationJa(end - start)})</span></div>
+            </div>
+            <button id="btnCloseQuickPop" type="button" class="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700 cursor-pointer shrink-0" aria-label="閉じる">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          ${res.note ? `<div class="text-[10px] text-slate-600 bg-slate-50 border border-slate-200 rounded px-2 py-1 break-words">${escapeHtml(res.note)}</div>` : ''}
+          ${errorMsg ? `<div class="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1">${escapeHtml(errorMsg)}</div>` : ''}
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500"><span>開始時刻を調整</span></div>
+            <div class="grid grid-cols-4 gap-1">
+              <button type="button" data-adj-target="start" data-adj-mins="-60" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">-1h</button>
+              <button type="button" data-adj-target="start" data-adj-mins="-30" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">-30m</button>
+              <button type="button" data-adj-target="start" data-adj-mins="30" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">+30m</button>
+              <button type="button" data-adj-target="start" data-adj-mins="60" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">+1h</button>
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-[10px] font-semibold text-slate-500"><span>終了時刻を調整</span></div>
+            <div class="grid grid-cols-4 gap-1">
+              <button type="button" data-adj-target="end" data-adj-mins="-360" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">-6h</button>
+              <button type="button" data-adj-target="end" data-adj-mins="-60" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">-1h</button>
+              <button type="button" data-adj-target="end" data-adj-mins="-30" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">-30m</button>
+              <button type="button" data-adj-target="end" data-adj-mins="30" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">+30m</button>
+              <button type="button" data-adj-target="end" data-adj-mins="60" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">+1h</button>
+              <button type="button" data-adj-target="end" data-adj-mins="360" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">+6h</button>
+              <button type="button" data-adj-target="end" data-adj-mins="720" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">+12h</button>
+              <button type="button" data-adj-target="end" data-adj-mins="1440" class="py-1 rounded border border-slate-200 hover:bg-blue-50 hover:border-blue-300 text-[11px] font-mono font-semibold text-slate-700 cursor-pointer">+24h</button>
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+            <button id="btnQuickColor" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+              <span class="w-3.5 h-3.5 rounded-full border border-slate-300 ${curColor ? '' : 'swatch-default-bg'}" style="${curColor ? `background-color:${curColor};` : ''}"></span>
+              <span>色を変更</span>
+            </button>
+            <button id="btnQuickEditFull" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">詳細を編集・削除</button>
+          </div>
+        `;
+
+        pop.classList.remove('hidden');
+
+        const anchor = explicitAnchor || document.querySelector(`.res-block[data-res-id="${CSS.escape(activeQuickResId)}"]`);
+        if (anchor) {
+          positionFloatingEl(pop, anchor.getBoundingClientRect(), 300);
+        }
+
+        pop.querySelector('#btnCloseQuickPop').addEventListener('click', closeQuickPopover);
+        pop.querySelectorAll('[data-adj-target]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            adjustReservationTime(
+              activeQuickResId,
+              btn.getAttribute('data-adj-target'),
+              Number(btn.getAttribute('data-adj-mins'))
+            );
+          });
+        });
+
+        const colorBtn = pop.querySelector('#btnQuickColor');
+        colorBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const targetResId = activeQuickResId;
+          openColorPicker({
+            anchorEl: colorBtn,
+            currentColor: res.color || '',
+            onSelect: (hex) => {
+              const idx = state.reservations.findIndex(r => r.id === targetResId);
+              if (idx !== -1) {
+                const prevRes = { ...state.reservations[idx] };
+                const nextRes = { ...prevRes, color: hex };
+                state.reservations[idx] = nextRes;
+                renderTimeline();
+                renderQuickPopover();
+                persistReservation(nextRes).then((result) => {
+                  if (!result.ok) {
+                    const rollbackIdx = state.reservations.findIndex(r => r.id === prevRes.id);
+                    if (rollbackIdx !== -1) state.reservations[rollbackIdx] = prevRes;
+                    renderTimeline();
+                    renderQuickPopover();
+                  }
+                });
+              }
+            }
+          });
+        });
+
+        pop.querySelector('#btnQuickEditFull').addEventListener('click', () => {
+          const target = state.reservations.find(r => r.id === activeQuickResId);
+          closeQuickPopover();
+          if (target) openReservationModal({ reservation: target });
+        });
+      }
+
+      async function adjustReservationTime(resId, target, deltaMins) {
+        const idx = state.reservations.findIndex(r => r.id === resId);
+        if (idx === -1) return;
+
+        const prevRes = { ...state.reservations[idx] };
+        let startMs = new Date(prevRes.startISO).getTime();
+        let endMs = new Date(prevRes.endISO).getTime();
+        const deltaMs = deltaMins * 60 * 1000;
+
+        if (target === 'start') {
+          startMs += deltaMs;
+          if (endMs - startMs < MS_30MIN) {
+            renderQuickPopover('最小予約時間は30分です');
+            return;
+          }
+        } else {
+          endMs += deltaMs;
+          if (endMs - startMs < MS_30MIN) {
+            renderQuickPopover('最小予約時間は30分です');
+            return;
+          }
+        }
+
+        const conflict = findOverlappingReservation(prevRes.machineId, new Date(startMs), new Date(endMs), prevRes.id);
+        if (conflict) {
+          renderQuickPopover(`重複あり: ${conflict.userName} (${formatMDHM(new Date(conflict.startISO))}〜${formatMDHM(new Date(conflict.endISO))})`);
+          return;
+        }
+
+        const nextRes = {
+          ...prevRes,
+          startISO: new Date(startMs).toISOString(),
+          endISO: new Date(endMs).toISOString()
+        };
+        state.reservations[idx] = nextRes;
+        renderStatusCards();
+        renderTimeline();
+        renderQuickPopover();
+
+        const result = await persistReservation(nextRes, { checkConflict: true });
+        if (!result.ok) {
+          const rollbackIdx = state.reservations.findIndex(r => r.id === prevRes.id);
+          if (rollbackIdx !== -1) state.reservations[rollbackIdx] = prevRes;
+          renderStatusCards();
+          renderTimeline();
+          if (result.conflict) {
+            const c = result.conflict;
+            renderQuickPopover(`他の端末で重複あり: ${c.userName} (${formatMDHM(new Date(c.startISO))}〜${formatMDHM(new Date(c.endISO))})`);
+          } else {
+            renderQuickPopover('保存に失敗しました。元に戻しました。');
+          }
+        }
+      }
+
+      // ==========================================
+      // Googleスプレッドシート風カラーピッカー
+      // ==========================================
+      function makeColorDot(hex, currentNorm, onPick) {
+        const norm = normalizeHex(hex);
+        const isActive = currentNorm && currentNorm === norm;
+        const checkColor = getContrastTextColor(norm);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `color-dot-btn${isActive ? ' is-active' : ''}`;
+        btn.style.backgroundColor = norm;
+        btn.title = norm;
+        btn.setAttribute('aria-label', norm);
+        if (isActive) {
+          btn.innerHTML = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="${checkColor}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+        }
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onPick(norm);
+        });
+        return btn;
+      }
+
+      function renderColorPickerSwatches() {
+        const currentNorm = colorPickerCtx ? normalizeHex(colorPickerCtx.currentColor) : '';
+        const pick = (hex) => {
+          const cb = colorPickerCtx && colorPickerCtx.onSelect;
+          closeColorPicker();
+          if (cb) cb(hex);
+        };
+
+        const grid = document.getElementById('colorPaletteGrid');
+        grid.innerHTML = '';
+        COLOR_PALETTE_ROWS.forEach(row => {
+          row.forEach(hex => {
+            grid.appendChild(makeColorDot(hex, currentNorm, pick));
+          });
+        });
+
+        const stdRow = document.getElementById('standardColorsRow');
+        stdRow.innerHTML = '';
+        STANDARD_COLORS.forEach(hex => {
+          stdRow.appendChild(makeColorDot(hex, currentNorm, pick));
+        });
+
+        const custRow = document.getElementById('customColorsRow');
+        custRow.innerHTML = '';
+        const list = Array.isArray(state.settings.customColors) ? state.settings.customColors : DEFAULT_CUSTOM_COLORS;
+        list.forEach(hex => {
+          if (normalizeHex(hex)) {
+            custRow.appendChild(makeColorDot(hex, currentNorm, pick));
+          }
+        });
+      }
+
+      function openColorPicker({ anchorEl, currentColor, onSelect }) {
+        const pop = document.getElementById('colorPickerPopover');
+        colorPickerCtx = { anchorEl, currentColor: currentColor || '', onSelect };
+        renderColorPickerSwatches();
+        pop.classList.remove('hidden');
+        if (anchorEl) {
+          positionFloatingEl(pop, anchorEl.getBoundingClientRect(), 264);
+        }
+      }
+
+      function closeColorPicker() {
+        const pop = document.getElementById('colorPickerPopover');
+        if (pop) pop.classList.add('hidden');
+        colorPickerCtx = null;
+      }
+
+      function updateModalColorPreview(hex) {
+        const norm = normalizeHex(hex);
+        document.getElementById('resColor').value = norm;
+        const swatch = document.getElementById('modalColorSwatch');
+        const label = document.getElementById('modalColorLabel');
+        if (norm) {
+          swatch.classList.remove('swatch-default-bg');
+          swatch.style.backgroundColor = norm;
+          label.textContent = norm.toUpperCase();
+        } else {
+          swatch.classList.add('swatch-default-bg');
+          swatch.style.backgroundColor = '';
+          label.textContent = 'デフォルト（自動）';
+        }
+      }
+
+      // ==========================================
+      // 予約モーダル
+      // ==========================================
+      function populateMachineSelect(selectedId) {
+        const sel = document.getElementById('resMachine');
+        sel.innerHTML = state.machines.map(m =>
+          `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)}</option>`
+        ).join('');
+        if (selectedId && state.machines.some(m => m.id === selectedId)) {
+          sel.value = selectedId;
+        }
+      }
+
+      function renderConditionPresets() {
+        const wrap = document.getElementById('conditionPresets');
+        wrap.innerHTML = CONDITION_PRESETS.map(p =>
+          `<button type="button" data-cond-preset="${escapeHtml(p)}" class="px-2 py-1 rounded-full bg-slate-100 hover:bg-blue-100 hover:text-blue-800 text-[11px] font-medium text-slate-700 transition cursor-pointer">${escapeHtml(p)}</button>`
+        ).join('');
+        wrap.querySelectorAll('[data-cond-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('resCondition').value = btn.getAttribute('data-cond-preset');
+          });
+        });
+      }
+
+      function openReservationModal({ reservation = null, machineId = null, start = null, end = null } = {}) {
+        if (state.machines.length === 0) {
+          showToast('先に「機器管理」から機器を登録してください');
+          openMachineModal();
+          return;
+        }
+
+        const isEdit = !!reservation;
+        document.getElementById('resModalTitle').textContent = isEdit ? '予約の編集・キャンセル' : '新規予約';
+        document.getElementById('btnSubmitRes').textContent = isEdit ? '変更を保存' : '予約を登録';
+        document.getElementById('resId').value = isEdit ? reservation.id : '';
+
+        populateMachineSelect(isEdit ? reservation.machineId : (machineId || state.machines[0].id));
+        renderConditionPresets();
+
+        if (isEdit) {
+          document.getElementById('resUserName').value = reservation.userName || '';
+          document.getElementById('resCondition').value = reservation.condition || '';
+          document.getElementById('resNote').value = reservation.note || '';
+          document.getElementById('resStartDateTime').value = formatDateTimeLocal(new Date(reservation.startISO));
+          document.getElementById('resEndDateTime').value = formatDateTimeLocal(new Date(reservation.endISO));
+          updateModalColorPreview(reservation.color || '');
+          document.getElementById('resDeleteArea').classList.remove('hidden');
+          document.getElementById('btnDeleteResStep1').classList.remove('hidden');
+          document.getElementById('resDeleteConfirm').classList.add('hidden');
+        } else {
+          const defStart = start || ceilTo30Min(new Date());
+          const defEnd = end || new Date(defStart.getTime() + 2 * MS_HOUR);
+          document.getElementById('resUserName').value = state.lastUser || '';
+          document.getElementById('resCondition').value = '';
+          document.getElementById('resNote').value = '';
+          document.getElementById('resStartDateTime').value = formatDateTimeLocal(defStart);
+          document.getElementById('resEndDateTime').value = formatDateTimeLocal(defEnd);
+          updateModalColorPreview('');
+          document.getElementById('resDeleteArea').classList.add('hidden');
+        }
+
+        document.getElementById('reservationModal').classList.remove('hidden');
+        validateReservationForm();
+      }
+
+      function closeReservationModal() {
+        closeColorPicker();
+        document.getElementById('reservationModal').classList.add('hidden');
+      }
+
+      function validateReservationForm() {
+        const errBox = document.getElementById('resErrorBox');
+        const errTitle = document.getElementById('resErrorTitle');
+        const errDetail = document.getElementById('resErrorDetail');
+        const submitBtn = document.getElementById('btnSubmitRes');
+        const hintEl = document.getElementById('resDurationHint');
+
+        const editId = document.getElementById('resId').value || null;
+        const machineId = document.getElementById('resMachine').value;
+        const start = parseDateTimeLocal(document.getElementById('resStartDateTime').value);
+        const end = parseDateTimeLocal(document.getElementById('resEndDateTime').value);
+
+        if (!start || !end) {
+          hintEl.textContent = '';
+          errBox.classList.add('hidden');
+          submitBtn.disabled = true;
+          return false;
+        }
+
+        if (end.getTime() <= start.getTime()) {
+          hintEl.textContent = '';
+          errTitle.textContent = '終了日時が開始日時より前になっています';
+          errDetail.textContent = '開始より後の日時を指定してください。';
+          errBox.classList.remove('hidden');
+          submitBtn.disabled = true;
+          return false;
+        }
+
+        hintEl.textContent = `使用時間: ${formatDurationJa(end.getTime() - start.getTime())}`;
+
+        const conflict = findOverlappingReservation(machineId, start, end, editId);
+        if (conflict) {
+          errTitle.textContent = '同じ機器で予約時間が重複しています';
+          errDetail.textContent = `重複予約：${conflict.userName}${conflict.condition ? '（' + conflict.condition + '）' : ''} / ${formatMDHM(new Date(conflict.startISO))} 〜 ${formatMDHM(new Date(conflict.endISO))}`;
+          errBox.classList.remove('hidden');
+          submitBtn.disabled = true;
+          return false;
+        }
+
+        errBox.classList.add('hidden');
+        submitBtn.disabled = isSubmittingRes;
+        return true;
+      }
+
+      // ==========================================
+      // 機器管理モーダル（写真自動リサイズ・軽量化）
+      // ==========================================
+      function openMachineModal() {
+        resetMachineForm();
+        renderMachineManageList();
+        document.getElementById('machineModal').classList.remove('hidden');
+      }
+
+      function closeMachineModal() {
+        document.getElementById('machineModal').classList.add('hidden');
+      }
+
+      function updatePhotoPreview() {
+        const wrap = document.getElementById('machinePhotoPreviewWrap');
+        const clearBtn = document.getElementById('btnClearMachinePhoto');
+        if (state.tempPhotoDataUrl) {
+          wrap.innerHTML = `<img src="${escapeHtml(state.tempPhotoDataUrl)}" alt="機器プレビュー" class="w-full h-full object-cover">`;
+          clearBtn.classList.remove('hidden');
+        } else {
+          wrap.innerHTML = `<div class="flex flex-col items-center gap-1 text-slate-400">${renderShakerSvg('w-8 h-8')}<span class="text-[10px]">写真未設定</span></div>`;
+          clearBtn.classList.add('hidden');
+        }
+      }
+
+      function resetMachineForm() {
+        document.getElementById('editMachineId').value = '';
+        document.getElementById('machineNameInput').value = '';
+        document.getElementById('machineMemoInput').value = '';
+        document.getElementById('machinePhotoInput').value = '';
+        document.getElementById('machineFormTitle').textContent = '新しい機器を追加';
+        document.getElementById('btnSubmitMachine').textContent = '機器を追加';
+        document.getElementById('btnResetMachineForm').classList.add('hidden');
+        state.tempPhotoDataUrl = '';
+        updatePhotoPreview();
+      }
+
+      function resizeImageFile(file, maxEdge = 400, quality = 0.72) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('画像の読み込みに失敗しました'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('画像形式を認識できませんでした'));
+            img.onload = () => {
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (w > maxEdge || h > maxEdge) {
+                const ratio = Math.min(maxEdge / w, maxEdge / h);
+                w = Math.max(1, Math.round(w * ratio));
+                h = Math.max(1, Math.round(h * ratio));
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#ffffff';
+              ctx.fillRect(0, 0, w, h);
+              ctx.drawImage(img, 0, 0, w, h);
+              const dataUrl = canvas.toDataURL('image/jpeg', quality);
+              resolve(dataUrl);
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function renderMachineManageList() {
+        const listEl = document.getElementById('machineManageList');
+        if (state.machines.length === 0) {
+          listEl.innerHTML = `<div class="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-200 rounded-lg">まだ機器が登録されていません</div>`;
+          return;
+        }
+
+        listEl.innerHTML = state.machines.map(m => {
+          const count = state.reservations.filter(r => r.machineId === m.id).length;
+          return `
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-3 p-2.5 rounded-xl border border-slate-200 bg-white">
+              ${renderMachineThumbHtml(m.photoDataUrl, 'w-12 h-12', 'w-6 h-6 text-slate-400')}
+              <div class="flex-1 min-w-0">
+                <div class="text-xs sm:text-sm font-bold text-slate-900 truncate">${escapeHtml(m.name)}</div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(m.memo || 'メモなし')}</div>
+                <div class="text-[10px] text-slate-400 mt-0.5">予約件数: ${count}件</div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+                <button type="button" data-edit-machine="${escapeHtml(m.id)}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer">編集</button>
+                <button type="button" data-del-machine-step1="${escapeHtml(m.id)}" class="px-2.5 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 text-[11px] font-semibold text-red-600 cursor-pointer">削除</button>
+                <div data-del-machine-confirm="${escapeHtml(m.id)}" class="hidden inline-flex items-center gap-1">
+                  <button type="button" data-del-machine-exec="${escapeHtml(m.id)}" class="px-2 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer">確認削除</button>
+                  <button type="button" data-del-machine-cancel="${escapeHtml(m.id)}" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] cursor-pointer">取消</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-edit-machine]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-edit-machine');
+            const m = state.machines.find(item => item.id === id);
+            if (!m) return;
+            document.getElementById('editMachineId').value = m.id;
+            document.getElementById('machineNameInput').value = m.name || '';
+            document.getElementById('machineMemoInput').value = m.memo || '';
+            document.getElementById('machineFormTitle').textContent = `機器を編集：${m.name}`;
+            document.getElementById('btnSubmitMachine').textContent = '変更を保存';
+            document.getElementById('btnResetMachineForm').classList.remove('hidden');
+            state.tempPhotoDataUrl = m.photoDataUrl || '';
+            updatePhotoPreview();
+            document.getElementById('machineNameInput').focus();
+          });
+        });
+
+        listEl.querySelectorAll('[data-del-machine-step1]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-del-machine-step1');
+            btn.classList.add('hidden');
+            const cf = listEl.querySelector(`[data-del-machine-confirm="${CSS.escape(id)}"]`);
+            if (cf) cf.classList.remove('hidden');
+          });
+        });
+
+        listEl.querySelectorAll('[data-del-machine-cancel]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-del-machine-cancel');
+            const cf = listEl.querySelector(`[data-del-machine-confirm="${CSS.escape(id)}"]`);
+            const s1 = listEl.querySelector(`[data-del-machine-step1="${CSS.escape(id)}"]`);
+            if (cf) cf.classList.add('hidden');
+            if (s1) s1.classList.remove('hidden');
+          });
+        });
+
+        listEl.querySelectorAll('[data-del-machine-exec]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-del-machine-exec');
+            btn.disabled = true;
+            const prevBorders = { ...(state.settings.machineBorders || {}) };
+            if (state.settings.machineBorders && state.settings.machineBorders[id]) {
+              delete state.settings.machineBorders[id];
+            }
+            const ok = await removeMachineAndReservations(id);
+            if (!ok) {
+              state.settings.machineBorders = prevBorders;
+              btn.disabled = false;
+              return;
+            }
+            state.machines = state.machines.filter(m => m.id !== id);
+            state.reservations = state.reservations.filter(r => r.machineId !== id);
+            if (document.getElementById('editMachineId').value === id) {
+              resetMachineForm();
+            }
+            renderMachineManageList();
+            renderAll();
+            showToast('機器と関連する予約を削除しました');
+          });
+        });
+      }
+
+      // ==========================================
+      // 設定モードモーダル（グリッド濃さ・機器帯の太さ・各機器の枠線）
+      // ==========================================
+      function openSettingsModal() {
+        renderSettingsModal();
+        document.getElementById('settingsModal').classList.remove('hidden');
+      }
+
+      function closeSettingsModal() {
+        document.getElementById('settingsModal').classList.add('hidden');
+      }
+
+      function renderSettingsModal() {
+        // グリッド濃さボタン
+        document.querySelectorAll('.grid-density-btn').forEach(btn => {
+          const val = btn.getAttribute('data-grid-density');
+          if (val === state.settings.gridDensity) {
+            btn.className = 'grid-density-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-blue-600 text-white cursor-pointer';
+          } else {
+            btn.className = 'grid-density-btn px-3 py-1.5 rounded-md text-xs font-semibold text-slate-600 hover:bg-slate-200/70 cursor-pointer';
+          }
+        });
+
+        // 機器の帯の太さ（全機器一括）
+        const curPx = state.settings.machineRowHeight;
+        document.getElementById('machineBandPxLabel').textContent = `${curPx}px`;
+        const bandSlider = document.getElementById('machineBandSlider');
+        if (bandSlider && document.activeElement !== bandSlider) {
+          bandSlider.value = String(curPx);
+        }
+        document.querySelectorAll('.machine-band-btn').forEach(btn => {
+          const targetPx = Number(btn.getAttribute('data-row-px'));
+          if (curPx === targetPx) {
+            btn.className = 'machine-band-btn px-2.5 py-1.5 rounded-lg border border-blue-600 bg-blue-600 text-white text-xs font-semibold cursor-pointer';
+          } else {
+            btn.className = 'machine-band-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer';
+          }
+        });
+        const preview = document.getElementById('machineBandPreview');
+        if (preview) preview.style.height = `${curPx}px`;
+        const previewNote = document.getElementById('machineBandPreviewNote');
+        if (previewNote) previewNote.classList.toggle('hidden', curPx < 62);
+
+        // 各機器の枠線設定
+        const listEl = document.getElementById('machineBordersList');
+        if (state.machines.length === 0) {
+          listEl.innerHTML = `<div class="text-xs text-slate-500 py-3 text-center">機器が登録されていません</div>`;
+          return;
+        }
+
+        const updateBorder = (machineId, patch) => {
+          const cur = getMachineBorder(machineId);
+          state.settings.machineBorders[machineId] = { ...cur, ...patch };
+          scheduleSaveSharedSettings(150);
+          renderSettingsModal();
+          renderStatusCards();
+          renderTimeline();
+        };
+
+        listEl.innerHTML = state.machines.map(m => {
+          const b = getMachineBorder(m.id);
+          const previewStyle = `border: ${b.width}px ${b.style} ${b.color};`;
+          const presetDots = BORDER_COLOR_PRESETS.map(hex => `
+            <button type="button" data-border-color-preset="${escapeHtml(m.id)}" data-hex="${hex}" class="w-5 h-5 rounded-full border ${b.color === hex ? 'ring-2 ring-offset-1 ring-slate-900 border-white' : 'border-slate-300'} cursor-pointer" style="background-color:${hex};" title="${hex}"></button>
+          `).join('');
+
+          return `
+            <div class="rounded-xl p-3 bg-white space-y-2.5" style="${previewStyle}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(m.name)}</span>
+                <button type="button" data-apply-all="${escapeHtml(m.id)}" class="text-[11px] font-medium text-blue-600 hover:underline cursor-pointer">全機器に一括適用</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <!-- 色 -->
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] text-slate-500">色</span>
+                  <input type="color" value="${b.color}" data-border-color-input="${escapeHtml(m.id)}" class="w-7 h-7 rounded cursor-pointer border border-slate-200 bg-white p-0.5" aria-label="枠線の色">
+                  <div class="flex items-center gap-1">${presetDots}</div>
+                </div>
+                <!-- 太さ -->
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] text-slate-500">太さ</span>
+                  <select data-border-width="${escapeHtml(m.id)}" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs cursor-pointer">
+                    <option value="1" ${b.width === 1 ? 'selected' : ''}>1px</option>
+                    <option value="2" ${b.width === 2 ? 'selected' : ''}>2px</option>
+                    <option value="3" ${b.width === 3 ? 'selected' : ''}>3px</option>
+                    <option value="4" ${b.width === 4 ? 'selected' : ''}>4px</option>
+                  </select>
+                </div>
+                <!-- 種類 -->
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] text-slate-500">種類</span>
+                  <select data-border-style="${escapeHtml(m.id)}" class="rounded border border-slate-300 bg-white px-2 py-1 text-xs cursor-pointer">
+                    <option value="solid" ${b.style === 'solid' ? 'selected' : ''}>実線</option>
+                    <option value="dashed" ${b.style === 'dashed' ? 'selected' : ''}>破線</option>
+                    <option value="dotted" ${b.style === 'dotted' ? 'selected' : ''}>点線</option>
+                    <option value="double" ${b.style === 'double' ? 'selected' : ''}>二重線</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-border-color-input]').forEach(inp => {
+          inp.addEventListener('input', () => {
+            updateBorder(inp.getAttribute('data-border-color-input'), { color: inp.value });
+          });
+        });
+
+        listEl.querySelectorAll('[data-border-color-preset]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            updateBorder(btn.getAttribute('data-border-color-preset'), { color: btn.getAttribute('data-hex') });
+          });
+        });
+
+        listEl.querySelectorAll('[data-border-width]').forEach(sel => {
+          sel.addEventListener('change', () => {
+            updateBorder(sel.getAttribute('data-border-width'), { width: Number(sel.value) });
+          });
+        });
+
+        listEl.querySelectorAll('[data-border-style]').forEach(sel => {
+          sel.addEventListener('change', () => {
+            updateBorder(sel.getAttribute('data-border-style'), { style: sel.value });
+          });
+        });
+
+        listEl.querySelectorAll('[data-apply-all]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const src = getMachineBorder(btn.getAttribute('data-apply-all'));
+            state.machines.forEach(m => {
+              state.settings.machineBorders[m.id] = { ...src };
+            });
+            scheduleSaveSharedSettings(0);
+            renderSettingsModal();
+            renderStatusCards();
+            renderTimeline();
+            showToast('全機器に枠線設定を一括適用しました');
+          });
+        });
+      }
+
+      // ==========================================
+      // イベント登録
+      // ==========================================
+      function bindEvents() {
+        // ヘッダー
+        document.getElementById('btnNewReservation').addEventListener('click', () => openReservationModal());
+        document.getElementById('btnOpenMachines').addEventListener('click', openMachineModal);
+        document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
+
+        // タイムライン日付ナビ・表示日数（7日/14日）
+        document.getElementById('btnPrevRange').addEventListener('click', () => {
+          state.viewStartDate = addDays(state.viewStartDate, -Math.max(1, Math.floor(state.rangeDays / 2)));
+          renderTimeline();
+        });
+        document.getElementById('btnNextRange').addEventListener('click', () => {
+          state.viewStartDate = addDays(state.viewStartDate, Math.max(1, Math.floor(state.rangeDays / 2)));
+          renderTimeline();
+        });
+        document.getElementById('btnScrollNow').addEventListener('click', () => scrollToNow(true));
+
+        document.querySelectorAll('.range-days-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const days = Number(btn.getAttribute('data-range-days'));
+            if (days === 7 || days === 14) {
+              state.rangeDays = days;
+              renderTimeline();
+            }
+          });
+        });
+
+        // タイムライン横軸ズーム（ユーザーごとの個人設定）
+        const applyZoom = (val) => {
+          const clamped = Math.max(50, Math.min(300, Math.round(val / 10) * 10));
+          state.settings.zoomPercent = clamped;
+          scheduleSaveUserPrefs(200);
+          renderTimeline();
+        };
+        document.getElementById('btnZoomOut').addEventListener('click', () => applyZoom(state.settings.zoomPercent - 20));
+        document.getElementById('btnZoomIn').addEventListener('click', () => applyZoom(state.settings.zoomPercent + 20));
+        document.getElementById('zoomSlider').addEventListener('input', (e) => applyZoom(Number(e.target.value)));
+        document.getElementById('btnZoomReset').addEventListener('click', () => applyZoom(100));
+
+        // タイムライン縦軸（機器の帯の太さ・全員共有）
+        document.querySelectorAll('.row-height-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-row-height');
+            const px = ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : 82;
+            state.settings.machineRowHeight = px;
+            scheduleSaveSharedSettings(0);
+            renderTimeline();
+          });
+        });
+
+        // 設定モードモーダル
+        document.getElementById('btnCloseSettingsModal').addEventListener('click', closeSettingsModal);
+        document.getElementById('btnCloseSettingsModalBottom').addEventListener('click', closeSettingsModal);
+        document.getElementById('settingsModal').addEventListener('click', (e) => {
+          if (e.target.id === 'settingsModal') closeSettingsModal();
+        });
+
+        document.querySelectorAll('.grid-density-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.settings.gridDensity = btn.getAttribute('data-grid-density');
+            scheduleSaveSharedSettings(0);
+            renderSettingsModal();
+            renderTimeline();
+          });
+        });
+
+        // 機器の帯の太さ（全機器一括）
+        const applyMachineRowHeight = (val) => {
+          const clamped = Math.max(44, Math.min(160, Math.round(Number(val) || 82)));
+          state.settings.machineRowHeight = clamped;
+          scheduleSaveSharedSettings(180);
+          renderSettingsModal();
+          renderTimeline();
+        };
+        document.querySelectorAll('.machine-band-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            applyMachineRowHeight(btn.getAttribute('data-row-px'));
+          });
+        });
+        document.getElementById('machineBandSlider').addEventListener('input', (e) => {
+          applyMachineRowHeight(e.target.value);
+        });
+
+        document.getElementById('btnResetBorders').addEventListener('click', () => {
+          state.settings.machineBorders = {};
+          scheduleSaveSharedSettings(0);
+          renderSettingsModal();
+          renderStatusCards();
+          renderTimeline();
+          showToast('各機器の枠線を初期設定にリセットしました');
+        });
+
+        // カラーピッカー操作
+        document.getElementById('btnColorReset').addEventListener('click', (e) => {
+          e.stopPropagation();
+          const cb = colorPickerCtx && colorPickerCtx.onSelect;
+          closeColorPicker();
+          if (cb) cb('');
+        });
+
+        const nativeColorInput = document.getElementById('nativeColorInput');
+        document.getElementById('btnAddCustomColor').addEventListener('click', (e) => {
+          e.stopPropagation();
+          nativeColorInput.value = (colorPickerCtx && normalizeHex(colorPickerCtx.currentColor)) || '#3b82f6';
+          nativeColorInput.click();
+        });
+
+        document.getElementById('btnEyedropper').addEventListener('click', async (e) => {
+          e.stopPropagation();
+          if (typeof window.EyeDropper === 'function') {
+            try {
+              const ed = new window.EyeDropper();
+              const res = await ed.open();
+              if (res && res.sRGBHex) {
+                const norm = normalizeHex(res.sRGBHex);
+                if (norm) {
+                  const list = Array.isArray(state.settings.customColors) ? state.settings.customColors : [];
+                  if (!list.map(normalizeHex).includes(norm)) {
+                    state.settings.customColors = [...list, norm].slice(-12);
+                    scheduleSaveSharedSettings(0);
+                  }
+                  const cb = colorPickerCtx && colorPickerCtx.onSelect;
+                  closeColorPicker();
+                  if (cb) cb(norm);
+                }
+              }
+            } catch (_) {
+              // キャンセル時は何もしない
+            }
+          } else {
+            nativeColorInput.click();
+          }
+        });
+
+        nativeColorInput.addEventListener('change', (e) => {
+          const norm = normalizeHex(e.target.value);
+          if (norm) {
+            const list = Array.isArray(state.settings.customColors) ? state.settings.customColors : [];
+            if (!list.map(normalizeHex).includes(norm)) {
+              state.settings.customColors = [...list, norm].slice(-12);
+              scheduleSaveSharedSettings(0);
+            }
+          }
+          const cb = colorPickerCtx && colorPickerCtx.onSelect;
+          closeColorPicker();
+          if (cb && norm) cb(norm);
+        });
+
+        // 予約モーダル内の色変更ボタン
+        const modalColorBtn = document.getElementById('btnOpenModalColorPicker');
+        modalColorBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openColorPicker({
+            anchorEl: modalColorBtn,
+            currentColor: document.getElementById('resColor').value,
+            onSelect: (hex) => updateModalColorPreview(hex)
+          });
+        });
+
+        // 予約モーダル閉じる
+        document.getElementById('btnCloseResModal').addEventListener('click', closeReservationModal);
+        document.getElementById('btnCancelResModal').addEventListener('click', closeReservationModal);
+        document.getElementById('reservationModal').addEventListener('click', (e) => {
+          if (e.target.id === 'reservationModal') closeReservationModal();
+        });
+
+        // 予約フォームのリアルタイム検証
+        document.getElementById('resMachine').addEventListener('change', validateReservationForm);
+        document.getElementById('resStartDateTime').addEventListener('input', validateReservationForm);
+        document.getElementById('resEndDateTime').addEventListener('input', validateReservationForm);
+
+        // クイック延長ボタン（開始日時から +N 時間）
+        document.querySelectorAll('.quick-duration-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const hours = Number(btn.getAttribute('data-quick-hours'));
+            const start = parseDateTimeLocal(document.getElementById('resStartDateTime').value) || ceilTo30Min(new Date());
+            const end = new Date(start.getTime() + hours * MS_HOUR);
+            document.getElementById('resEndDateTime').value = formatDateTimeLocal(end);
+            validateReservationForm();
+          });
+        });
+
+        // 予約フォーム送信
+        document.getElementById('reservationForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (isSubmittingRes || !validateReservationForm()) return;
+
+          const editId = document.getElementById('resId').value || null;
+          const machineId = document.getElementById('resMachine').value;
+          const userName = document.getElementById('resUserName').value.trim();
+          const condition = document.getElementById('resCondition').value.trim();
+          const note = document.getElementById('resNote').value.trim();
+          const color = normalizeHex(document.getElementById('resColor').value);
+          const start = parseDateTimeLocal(document.getElementById('resStartDateTime').value);
+          const end = parseDateTimeLocal(document.getElementById('resEndDateTime').value);
+
+          if (!userName || !start || !end) return;
+
+          const submitBtn = document.getElementById('btnSubmitRes');
+          isSubmittingRes = true;
+          submitBtn.disabled = true;
+
+          const targetRes = {
+            id: editId || generateId('res'),
+            machineId,
+            userName,
+            condition,
+            note,
+            color,
+            startISO: start.toISOString(),
+            endISO: end.toISOString()
+          };
+
+          try {
+            const result = await persistReservation(targetRes, { checkConflict: true });
+            if (!result.ok) {
+              if (result.conflict) {
+                const c = result.conflict;
+                document.getElementById('resErrorTitle').textContent = '他の端末の予約と時間帯が重複しています';
+                document.getElementById('resErrorDetail').textContent = `重複予約：${c.userName}${c.condition ? '（' + c.condition + '）' : ''} / ${formatMDHM(new Date(c.startISO))} 〜 ${formatMDHM(new Date(c.endISO))}`;
+                document.getElementById('resErrorBox').classList.remove('hidden');
+              }
+              return;
+            }
+
+            if (editId) {
+              const idx = state.reservations.findIndex(r => r.id === editId);
+              if (idx !== -1) state.reservations[idx] = targetRes;
+              showToast('予約を更新しました');
+            } else {
+              if (!state.reservations.some(r => r.id === targetRes.id)) {
+                state.reservations.push(targetRes);
+              }
+              showToast('予約を登録しました');
+            }
+
+            state.lastUser = userName;
+            state.userHistory = [userName, ...state.userHistory.filter(n => n !== userName)].slice(0, 12);
+            saveUserPrefsNow();
+
+            closeReservationModal();
+            renderAll();
+          } finally {
+            isSubmittingRes = false;
+            if (!document.getElementById('reservationModal').classList.contains('hidden')) {
+              validateReservationForm();
+            } else {
+              submitBtn.disabled = false;
+            }
+          }
+        });
+
+        // 予約削除（2ステップ確認）
+        document.getElementById('btnDeleteResStep1').addEventListener('click', () => {
+          document.getElementById('btnDeleteResStep1').classList.add('hidden');
+          document.getElementById('resDeleteConfirm').classList.remove('hidden');
+        });
+        document.getElementById('btnDeleteResCancel').addEventListener('click', () => {
+          document.getElementById('resDeleteConfirm').classList.add('hidden');
+          document.getElementById('btnDeleteResStep1').classList.remove('hidden');
+        });
+        document.getElementById('btnDeleteResConfirm').addEventListener('click', async () => {
+          const editId = document.getElementById('resId').value;
+          if (!editId) return;
+          const delBtn = document.getElementById('btnDeleteResConfirm');
+          delBtn.disabled = true;
+          try {
+            const ok = await removeReservation(editId);
+            if (!ok) return;
+            state.reservations = state.reservations.filter(r => r.id !== editId);
+            closeReservationModal();
+            renderAll();
+            showToast('予約をキャンセルしました');
+          } finally {
+            delBtn.disabled = false;
+          }
+        });
+
+        // 機器管理モーダル
+        document.getElementById('btnCloseMachineModal').addEventListener('click', closeMachineModal);
+        document.getElementById('machineModal').addEventListener('click', (e) => {
+          if (e.target.id === 'machineModal') closeMachineModal();
+        });
+        document.getElementById('btnResetMachineForm').addEventListener('click', resetMachineForm);
+
+        // 写真アップロード＆自動リサイズ
+        document.getElementById('machinePhotoInput').addEventListener('change', async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            const resized = await resizeImageFile(file, 400, 0.72);
+            if (resized.length > 700000) {
+              const smaller = await resizeImageFile(file, 300, 0.6);
+              state.tempPhotoDataUrl = smaller;
+            } else {
+              state.tempPhotoDataUrl = resized;
+            }
+            updatePhotoPreview();
+          } catch (err) {
+            console.error(err);
+            showToast('写真の読み込みに失敗しました');
+          }
+        });
+
+        document.getElementById('btnClearMachinePhoto').addEventListener('click', () => {
+          state.tempPhotoDataUrl = '';
+          document.getElementById('machinePhotoInput').value = '';
+          updatePhotoPreview();
+        });
+
+        // 機器追加・編集保存
+        document.getElementById('machineForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('editMachineId').value || null;
+          const name = document.getElementById('machineNameInput').value.trim();
+          const memo = document.getElementById('machineMemoInput').value.trim();
+          if (!name) return;
+
+          const submitBtn = document.getElementById('btnSubmitMachine');
+          submitBtn.disabled = true;
+
+          try {
+            let machineObj;
+            if (editId) {
+              const existing = state.machines.find(m => m.id === editId);
+              machineObj = {
+                id: editId,
+                name,
+                memo,
+                photoDataUrl: state.tempPhotoDataUrl,
+                order: existing ? (existing.order ?? 0) : 0,
+                createdAt: existing ? (existing.createdAt ?? Date.now()) : Date.now()
+              };
+            } else {
+              const maxOrder = state.machines.length > 0
+                ? Math.max(...state.machines.map(m => Number(m.order ?? 0)))
+                : -1;
+              machineObj = {
+                id: generateId('machine'),
+                name,
+                memo,
+                photoDataUrl: state.tempPhotoDataUrl,
+                order: maxOrder + 1,
+                createdAt: Date.now()
+              };
+            }
+
+            const ok = await persistMachine(machineObj);
+            if (!ok) return;
+
+            if (editId) {
+              const idx = state.machines.findIndex(m => m.id === editId);
+              if (idx !== -1) state.machines[idx] = machineObj;
+              showToast('機器情報を更新しました');
+            } else {
+              if (!state.machines.some(m => m.id === machineObj.id)) {
+                state.machines.push(machineObj);
+              }
+              showToast('新しい機器を追加しました');
+            }
+
+            resetMachineForm();
+            renderMachineManageList();
+            renderAll();
+          } finally {
+            submitBtn.disabled = false;
+          }
+        });
+
+        // サンプルデータ初期化（2ステップ確認）
+        document.getElementById('btnResetDemoStep1').addEventListener('click', () => {
+          document.getElementById('btnResetDemoStep1').classList.add('hidden');
+          document.getElementById('resetDemoConfirm').classList.remove('hidden');
+        });
+        document.getElementById('btnResetDemoCancel').addEventListener('click', () => {
+          document.getElementById('resetDemoConfirm').classList.add('hidden');
+          document.getElementById('btnResetDemoStep1').classList.remove('hidden');
+        });
+        document.getElementById('btnResetDemoConfirm').addEventListener('click', async () => {
+          const resetBtn = document.getElementById('btnResetDemoConfirm');
+          resetBtn.disabled = true;
+          try {
+            const ok = await resetAllToDemoData();
+            if (!ok) return;
+            resetMachineForm();
+            renderMachineManageList();
+            renderAll();
+            document.getElementById('resetDemoConfirm').classList.add('hidden');
+            document.getElementById('btnResetDemoStep1').classList.remove('hidden');
+            showToast('初期サンプルデータに戻しました');
+          } finally {
+            resetBtn.disabled = false;
+          }
+        });
+
+        // グローバルポインター操作（ドラッグ移動・伸縮・スライド作成）
+        window.addEventListener('pointermove', handleGlobalPointerMove);
+        window.addEventListener('pointerup', (e) => handleGlobalPointerUp(e, false));
+        window.addEventListener('pointercancel', (e) => handleGlobalPointerUp(e, true));
+
+        // 外側クリックでポップオーバーを閉じる
+        document.addEventListener('click', (e) => {
+          const colorPop = document.getElementById('colorPickerPopover');
+          if (!colorPop.classList.contains('hidden')) {
+            const insideColor = colorPop.contains(e.target);
+            const isAnchor = colorPickerCtx && colorPickerCtx.anchorEl && colorPickerCtx.anchorEl.contains(e.target);
+            if (!insideColor && !isAnchor) {
+              closeColorPicker();
+            }
+          }
+
+          const quickPop = document.getElementById('quickResPopover');
+          if (!quickPop.classList.contains('hidden')) {
+            const insideQuick = quickPop.contains(e.target);
+            const insideColor = colorPop.contains(e.target);
+            const insideResBlock = !!e.target.closest('.res-block');
+            if (!insideQuick && !insideColor && !insideResBlock) {
+              closeQuickPopover();
+            }
+          }
+        });
+
+        // Escapeキーで閉じる
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          if (!document.getElementById('colorPickerPopover').classList.contains('hidden')) {
+            closeColorPicker();
+          } else if (!document.getElementById('reservationModal').classList.contains('hidden')) {
+            closeReservationModal();
+          } else if (!document.getElementById('machineModal').classList.contains('hidden')) {
+            closeMachineModal();
+          } else if (!document.getElementById('settingsModal').classList.contains('hidden')) {
+            closeSettingsModal();
+          } else if (activeQuickResId) {
+            closeQuickPopover();
+          }
+        });
+
+        // ウィンドウリサイズ時にタイムラインを再描画
+        window.addEventListener('resize', () => {
+          clearTimeout(resizeTimer);
+          resizeTimer = setTimeout(() => {
+            renderTimeline();
+            if (activeQuickResId) renderQuickPopover();
+          }, 120);
+        });
+      }
+
+      // ==========================================
+      // 起動処理
+      // ==========================================
+      function init() {
+        bindEvents();
+        renderAll();
+        initFirebaseAndSync();
+
+        // 1分ごとに現在時刻・ステータス・インジケーターを更新
+        setInterval(() => {
+          renderAll();
+        }, 60 * 1000);
+      }
+
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
