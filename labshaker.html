@@ -644,21 +644,21 @@
         <section class="space-y-2.5 pt-3 border-t border-slate-200">
           <div class="flex items-center justify-between gap-2">
             <h4 class="text-xs sm:text-sm font-bold text-slate-800">機器の帯の太さ（全機器一括）</h4>
-            <span id="machineBandPxLabel" class="text-xs font-mono font-bold text-blue-700">82px</span>
+            <span id="machineBandPxLabel" class="text-xs font-mono font-bold text-blue-700">66px</span>
           </div>
           <p id="machineBandFitNotice" class="hidden text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5">現在タイムラインで「均等（画面の高さに合わせる）」が有効です。下のボタンやスライダーを操作すると固定の高さに切り替わります。</p>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" data-row-px="52" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">極細 (52px)</button>
-            <button type="button" data-row-px="64" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">細い (64px)</button>
-            <button type="button" data-row-px="82" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">標準 (82px)</button>
-            <button type="button" data-row-px="110" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">太い (110px)</button>
-            <button type="button" data-row-px="140" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">特大 (140px)</button>
+            <button type="button" data-row-px="48" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">極細 (48px)</button>
+            <button type="button" data-row-px="56" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">細い (56px)</button>
+            <button type="button" data-row-px="66" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">標準 (66px)</button>
+            <button type="button" data-row-px="92" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">太い (92px)</button>
+            <button type="button" data-row-px="124" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">特大 (124px)</button>
           </div>
-          <input id="machineBandSlider" type="range" min="44" max="160" step="2" value="82" class="compact-range w-full cursor-pointer" aria-label="機器の帯の太さ">
+          <input id="machineBandSlider" type="range" min="44" max="160" step="2" value="66" class="compact-range w-full cursor-pointer" aria-label="機器の帯の太さ">
           <!-- リアルタイムプレビュー -->
           <div class="rounded-lg border border-slate-200 bg-slate-50 p-2">
             <div class="text-[10px] text-slate-500 mb-1">プレビュー</div>
-            <div id="machineBandPreview" class="w-full rounded border border-slate-300 bg-white flex overflow-hidden transition-all" style="height: 82px;">
+            <div id="machineBandPreview" class="w-full rounded border border-slate-300 bg-white flex overflow-hidden transition-all" style="height: 66px;">
               <div class="w-28 bg-slate-50 border-r border-slate-200 px-2 flex items-center text-[11px] font-bold text-slate-700 shrink-0">シェイカー A</div>
               <div class="flex-1 relative p-1 flex items-center">
                 <div class="w-3/5 h-full rounded-md bg-blue-500 text-white px-2 flex flex-col justify-center overflow-hidden">
@@ -726,7 +726,15 @@
         envFirebaseConfig = null;
       }
       // Netlify等の外部サービスへ公開して使う場合は、下の null をご自身の Firebase 設定オブジェクトに置き換えてください
-      const MANUAL_FIREBASE_CONFIG = null;
+      const MANUAL_FIREBASE_CONFIG =  {
+  apiKey: "AIzaSyCWIbgigAOjBMvFF7VgLHF2FbNEcB_Ab08",
+  authDomain: "biocreation-shaker-reserve.firebaseapp.com",
+  projectId: "biocreation-shaker-reserve",
+  storageBucket: "biocreation-shaker-reserve.firebasestorage.app",
+  messagingSenderId: "114526910148",
+  appId: "1:114526910148:web:957612460c92baba1e3b91"
+};
+
       const firebaseConfig = envFirebaseConfig || MANUAL_FIREBASE_CONFIG;
 
       const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -734,12 +742,15 @@
       const MS_HOUR = 60 * 60 * 1000;
       const MS_DAY = 24 * MS_HOUR;
       const BASE_PX_PER_HOUR = 24;
+      const DEFAULT_ROW_HEIGHT = 66;
+      const LOCAL_STORAGE_KEY = 'labshaker_local_data_v1';
+      const LOCAL_PREFS_KEY = 'labshaker_local_prefs_v1';
 
       const ROW_HEIGHT_MAP = {
-        compact: { label: '細い', px: 64 },
-        normal: { label: '標準', px: 82 },
-        large: { label: '太い', px: 110 },
-        xlarge: { label: '特大', px: 140 }
+        compact: { label: '細い', px: 56 },
+        normal: { label: '標準', px: 66 },
+        large: { label: '太い', px: 92 },
+        xlarge: { label: '特大', px: 124 }
       };
 
       const DEFAULT_BORDER = { color: '#cbd5e1', width: 1, style: 'solid' };
@@ -778,11 +789,11 @@
         tempPhotoDataUrl: '',
         isLoading: true,
         settings: {
-          zoomPercent: 100,         // 50 〜 300（ユーザーごと）
-          fitRows: true,            // PC画面で機器の帯を画面高さに均等フィット（ユーザーごと）
-          machineRowHeight: 82,     // 44 〜 160 (px) 機器の帯の太さ（全員共有）
-          gridDensity: 'normal',    // 'light' | 'normal' | 'dark'（全員共有）
-          machineBorders: {},       // { [machineId]: { color, width, style } }（全員共有）
+          zoomPercent: 100,                     // 50 〜 300（ユーザーごと）
+          fitRows: false,                       // 初期OFFで標準66pxを優先表示
+          machineRowHeight: DEFAULT_ROW_HEIGHT, // 44 〜 160 (px) 機器の帯の太さ（全員共有）
+          gridDensity: 'normal',                // 'light' | 'normal' | 'dark'（全員共有）
+          machineBorders: {},                   // { [machineId]: { color, width, style } }（全員共有）
           customColors: [...DEFAULT_CUSTOM_COLORS] // 全員共有
         }
       };
@@ -1048,7 +1059,7 @@
             }
           ],
           settings: {
-            machineRowHeight: 82,
+            machineRowHeight: DEFAULT_ROW_HEIGHT,
             gridDensity: 'normal',
             machineBorders: {
               [m1.id]: { color: '#3b82f6', width: 2, style: 'solid' },
@@ -1061,8 +1072,123 @@
       }
 
       // ==========================================
-      // Firestore パス参照・同期ステータス表示
+      // ローカル永続化（Firebase未設定時のリセット防止）
       // ==========================================
+      function loadLocalData() {
+        try {
+          const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.machines) || !Array.isArray(parsed.reservations)) {
+            return null;
+          }
+          return parsed;
+        } catch (err) {
+          console.error('ローカルデータの読み込みに失敗しました:', err);
+          return null;
+        }
+      }
+
+      function saveLocalDataNow(overrides = {}) {
+        if (isCloudConnected) return true;
+        try {
+          const payload = {
+            machines: overrides.machines ?? state.machines,
+            reservations: overrides.reservations ?? state.reservations,
+            settings: overrides.settings ?? {
+              machineRowHeight: state.settings.machineRowHeight,
+              gridDensity: state.settings.gridDensity,
+              machineBorders: state.settings.machineBorders || {},
+              customColors: Array.isArray(state.settings.customColors) ? state.settings.customColors : [...DEFAULT_CUSTOM_COLORS]
+            }
+          };
+          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+          return true;
+        } catch (err) {
+          console.error('ローカルデータの保存に失敗しました:', err);
+          showToast('このブラウザへの保存に失敗しました（容量上限の可能性があります）');
+          return false;
+        }
+      }
+
+      function loadLocalPrefs() {
+        try {
+          const raw = localStorage.getItem(LOCAL_PREFS_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (err) {
+          console.error('個人設定の読み込みに失敗しました:', err);
+          return null;
+        }
+      }
+
+      function saveLocalPrefsNow() {
+        try {
+          localStorage.setItem(LOCAL_PREFS_KEY, JSON.stringify({
+            lastUser: state.lastUser || '',
+            zoomPercent: state.settings.zoomPercent || 100,
+            fitRows: !!state.settings.fitRows
+          }));
+        } catch (err) {
+          console.error('個人設定の保存に失敗しました:', err);
+        }
+      }
+
+      // ==========================================
+      // 同期ステータス・Firestoreパスヘルパー
+      // ==========================================
+      function setSyncStatus(mode, message = '') {
+        const badge = document.getElementById('syncStatusBadge');
+        const footerDot = document.getElementById('footerSyncDot');
+        const footerText = document.getElementById('footerSyncText');
+
+        const styles = {
+          connecting: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-medium border border-amber-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse',
+            label: '接続中',
+            footerDot: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0',
+            footerText: message || 'リアルタイム共有に接続しています...'
+          },
+          synced: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-medium border border-emerald-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-emerald-500',
+            label: '同期中',
+            footerDot: 'w-2 h-2 rounded-full bg-emerald-500 shrink-0',
+            footerText: message || '全端末とリアルタイム同期中'
+          },
+          saving: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-medium border border-blue-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse',
+            label: '保存中',
+            footerDot: 'w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0',
+            footerText: message || '共有データベースに保存しています...'
+          },
+          error: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-medium border border-red-200 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-red-500',
+            label: '同期エラー',
+            footerDot: 'w-2 h-2 rounded-full bg-red-500 shrink-0',
+            footerText: message || '同期エラーが発生しました。通信環境やFirebase設定を確認してください。'
+          },
+          offline: {
+            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium border border-slate-300 leading-none shrink-0',
+            dotClass: 'w-1.5 h-1.5 rounded-full bg-slate-500',
+            label: 'ローカル保存',
+            footerDot: 'w-2 h-2 rounded-full bg-slate-500 shrink-0',
+            footerText: message || 'このブラウザ内に自動保存中（他の端末と共有するにはFirebase設定が必要です）'
+          }
+        };
+
+        const s = styles[mode] || styles.connecting;
+        if (badge) {
+          badge.className = s.badgeClass;
+          badge.innerHTML = `<span class="${s.dotClass}"></span><span>${escapeHtml(s.label)}</span>`;
+        }
+        if (footerDot) footerDot.className = s.footerDot;
+        if (footerText) footerText.textContent = s.footerText;
+      }
+
       function getMachinesCol() {
         return collection(db, 'artifacts', appId, 'public', 'data', 'machines');
       }
@@ -1076,82 +1202,26 @@
       }
 
       function getMetaDoc() {
-        return doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'meta');
+        return doc(db, 'artifacts', appId, 'public', 'data', 'meta', 'init');
       }
 
       function getUserPrefsDoc() {
         return doc(db, 'artifacts', appId, 'users', currentUser.uid, 'prefs', 'ui');
       }
 
-      function setSyncStatus(status, message) {
-        const badge = document.getElementById('syncStatusBadge');
-        const dot = document.getElementById('footerSyncDot');
-        const text = document.getElementById('footerSyncText');
-
-        const configs = {
-          connecting: {
-            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-medium border border-amber-200 leading-none shrink-0',
-            dotClass: 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse',
-            label: '接続中',
-            footerDot: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0',
-            footerText: message || 'リアルタイム共有に接続しています...'
-          },
-          synced: {
-            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-medium border border-emerald-200 leading-none shrink-0',
-            dotClass: 'w-1.5 h-1.5 rounded-full bg-emerald-500',
-            label: '同期中',
-            footerDot: 'w-2 h-2 rounded-full bg-emerald-500 shrink-0',
-            footerText: message || '全端末とリアルタイム同期中（予約・変更は即座に反映されます）'
-          },
-          saving: {
-            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-medium border border-blue-200 leading-none shrink-0',
-            dotClass: 'w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse',
-            label: '保存中',
-            footerDot: 'w-2 h-2 rounded-full bg-blue-500 animate-pulse shrink-0',
-            footerText: message || '変更を保存・共有しています...'
-          },
-          error: {
-            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-red-50 text-red-700 text-[10px] font-medium border border-red-200 leading-none shrink-0',
-            dotClass: 'w-1.5 h-1.5 rounded-full bg-red-500',
-            label: '同期エラー',
-            footerDot: 'w-2 h-2 rounded-full bg-red-500 shrink-0',
-            footerText: message || '同期エラーが発生しました。通信環境を確認してください。'
-          },
-          offline: {
-            badgeClass: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium border border-slate-300 leading-none shrink-0',
-            dotClass: 'w-1.5 h-1.5 rounded-full bg-slate-400',
-            label: '一時モード',
-            footerDot: 'w-2 h-2 rounded-full bg-slate-400 shrink-0',
-            footerText: message || '共有データベース未設定のため一時モード（メモリ内）で動作中'
-          }
-        };
-
-        const c = configs[status] || configs.connecting;
-        if (badge) {
-          badge.className = c.badgeClass;
-          badge.innerHTML = `<span class="${c.dotClass}"></span><span>${escapeHtml(c.label)}</span>`;
-        }
-        if (dot) dot.className = c.footerDot;
-        if (text) text.textContent = c.footerText;
-      }
-
       // ==========================================
-      // ステータス・重複チェック計算ロジック
+      // 予約重複チェック・稼働ステータス算出
       // ==========================================
-      function findOverlappingReservation(machineId, startDate, endDate, excludeResId = null) {
-        const s = startDate.getTime();
-        const e = endDate.getTime();
-        for (let i = 0; i < state.reservations.length; i++) {
-          const r = state.reservations[i];
-          if (r.machineId !== machineId) continue;
-          if (excludeResId && r.id === excludeResId) continue;
+      function findOverlappingReservation(machineId, start, end, excludeId = null) {
+        const sMs = start.getTime();
+        const eMs = end.getTime();
+        return state.reservations.find(r => {
+          if (excludeId && r.id === excludeId) return false;
+          if (r.machineId !== machineId) return false;
           const rs = new Date(r.startISO).getTime();
           const re = new Date(r.endISO).getTime();
-          if (s < re && rs < e) {
-            return r;
-          }
-        }
-        return null;
+          return sMs < re && eMs > rs;
+        }) || null;
       }
 
       function getMachineStatus(machineId, now = new Date()) {
@@ -1160,105 +1230,110 @@
           .filter(r => r.machineId === machineId)
           .sort((a, b) => new Date(a.startISO).getTime() - new Date(b.startISO).getTime());
 
-        let activeRes = null;
-        let nextUpcoming = null;
-        for (let i = 0; i < list.length; i++) {
-          const r = list[i];
+        const activeRes = list.find(r => {
           const rs = new Date(r.startISO).getTime();
           const re = new Date(r.endISO).getTime();
-          if (!activeRes && rs <= nowMs && nowMs < re) {
-            activeRes = r;
-          } else if (!nextUpcoming && rs > nowMs) {
-            nextUpcoming = r;
-          }
-        }
+          return rs <= nowMs && nowMs < re;
+        }) || null;
 
-        if (!activeRes) {
+        if (activeRes) {
+          // 連続して入っている予約を跨いで「次の空き枠」を自動計算
+          let nextFreeMs = new Date(activeRes.endISO).getTime();
+          let extended = true;
+          while (extended) {
+            extended = false;
+            for (const r of list) {
+              const rs = new Date(r.startISO).getTime();
+              const re = new Date(r.endISO).getTime();
+              if (rs <= nextFreeMs && re > nextFreeMs) {
+                nextFreeMs = re;
+                extended = true;
+              }
+            }
+          }
           return {
-            isBusy: false,
-            activeRes: null,
-            nextFreeDate: now,
-            nextUpcoming
+            isBusy: true,
+            activeRes,
+            nextFreeDate: new Date(nextFreeMs),
+            nextUpcoming: null
           };
         }
 
-        // 連続予約（隙間なし）を跨いで次の空き開始時刻を算出
-        let freeCursorMs = new Date(activeRes.endISO).getTime();
-        let expanded = true;
-        while (expanded) {
-          expanded = false;
-          for (let i = 0; i < list.length; i++) {
-            const r = list[i];
-            const rs = new Date(r.startISO).getTime();
-            const re = new Date(r.endISO).getTime();
-            if (rs <= freeCursorMs && re > freeCursorMs) {
-              freeCursorMs = re;
-              expanded = true;
-            }
-          }
-        }
-
+        const nextUpcoming = list.find(r => new Date(r.startISO).getTime() > nowMs) || null;
         return {
-          isBusy: true,
-          activeRes,
-          nextFreeDate: new Date(freeCursorMs),
+          isBusy: false,
+          activeRes: null,
+          nextFreeDate: now,
           nextUpcoming
         };
       }
 
-      // ==========================================
-      // Firestore CRUD・リアルタイム監視
-      // ==========================================
-      async function checkConflictFresh(machineId, startDate, endDate, excludeResId = null) {
-        if (!isCloudConnected || !currentUser || !db) {
-          return findOverlappingReservation(machineId, startDate, endDate, excludeResId);
+      function handleRemoteUpdate(isRemote) {
+        if (dragState || (dragCreateState && dragCreateState.dragging)) {
+          pendingRemoteRender = true;
+          return;
         }
-        const snap = await getDocs(getReservationsCol());
-        const s = startDate.getTime();
-        const e = endDate.getTime();
-        let conflict = null;
-        snap.forEach((docSnap) => {
-          if (conflict) return;
-          const r = { id: docSnap.id, ...docSnap.data() };
-          if (r.machineId !== machineId) return;
-          if (excludeResId && r.id === excludeResId) return;
-          const rs = new Date(r.startISO).getTime();
-          const re = new Date(r.endISO).getTime();
-          if (s < re && rs < e) {
-            conflict = r;
-          }
-        });
-        return conflict;
+        renderAll();
+        if (!document.getElementById('machineModal').classList.contains('hidden')) {
+          renderMachineManageList();
+        }
+        if (!document.getElementById('settingsModal').classList.contains('hidden')) {
+          renderSettingsModal();
+        }
+        if (activeQuickResId) {
+          renderQuickPopover();
+        }
+        if (isRemote && Date.now() - lastRemoteToastAt > 2500) {
+          lastRemoteToastAt = Date.now();
+          showToast('他の端末の変更を反映しました');
+        }
       }
 
+      // ==========================================
+      // データ永続化（Firestore / LocalStorage自動切替）
+      // ==========================================
       async function persistReservation(resObj, { checkConflict = false } = {}) {
-        if (checkConflict) {
-          try {
-            const conflict = await checkConflictFresh(
+        if (!isCloudConnected || !currentUser || !db) {
+          if (checkConflict) {
+            const conflict = findOverlappingReservation(
               resObj.machineId,
               new Date(resObj.startISO),
               new Date(resObj.endISO),
               resObj.id
             );
-            if (conflict) {
-              return { ok: false, conflict };
-            }
-          } catch (err) {
-            console.error('重複チェックエラー:', err);
+            if (conflict) return { ok: false, conflict };
           }
-        }
-
-        if (!isCloudConnected || !currentUser || !db) {
-          return { ok: true };
+          const nextReservations = state.reservations.some(r => r.id === resObj.id)
+            ? state.reservations.map(r => r.id === resObj.id ? resObj : r)
+            : [...state.reservations, resObj];
+          const ok = saveLocalDataNow({ reservations: nextReservations });
+          return ok ? { ok: true } : { ok: false };
         }
 
         try {
+          if (checkConflict) {
+            // 同時予約の重複を防ぐため最新データを再確認
+            const snap = await getDocs(getReservationsCol());
+            const latestList = [];
+            snap.forEach(d => latestList.push({ id: d.id, ...d.data() }));
+            const sMs = new Date(resObj.startISO).getTime();
+            const eMs = new Date(resObj.endISO).getTime();
+            const conflict = latestList.find(r => {
+              if (r.id === resObj.id || r.machineId !== resObj.machineId) return false;
+              const rs = new Date(r.startISO).getTime();
+              const re = new Date(r.endISO).getTime();
+              return sMs < re && eMs > rs;
+            });
+            if (conflict) {
+              return { ok: false, conflict };
+            }
+          }
+
           setSyncStatus('saving');
           const { id, ...data } = resObj;
           await setDoc(doc(getReservationsCol(), id), {
             ...data,
-            updatedAt: new Date().toISOString(),
-            updatedBy: currentUser.uid
+            updatedAt: new Date().toISOString()
           });
           setSyncStatus('synced');
           return { ok: true };
@@ -1266,12 +1341,15 @@
           console.error('予約保存エラー:', err);
           setSyncStatus('error', '予約の保存に失敗しました');
           showToast('予約の保存に失敗しました。通信環境を確認してください。');
-          return { ok: false, error: err };
+          return { ok: false };
         }
       }
 
       async function removeReservation(resId) {
-        if (!isCloudConnected || !currentUser || !db) return true;
+        if (!isCloudConnected || !currentUser || !db) {
+          const nextReservations = state.reservations.filter(r => r.id !== resId);
+          return saveLocalDataNow({ reservations: nextReservations });
+        }
         try {
           setSyncStatus('saving');
           await deleteDoc(doc(getReservationsCol(), resId));
@@ -1286,12 +1364,13 @@
       }
 
       async function persistMachine(machineObj) {
-        if (!isCloudConnected || !currentUser || !db) return true;
+        if (!isCloudConnected || !currentUser || !db) {
+          const nextMachines = state.machines.some(m => m.id === machineObj.id)
+            ? state.machines.map(m => m.id === machineObj.id ? machineObj : m)
+            : [...state.machines, machineObj];
+          return saveLocalDataNow({ machines: nextMachines });
+        }
         try {
-          if (machineObj.photoDataUrl && machineObj.photoDataUrl.length > 700000) {
-            showToast('写真サイズが大きすぎます。別の写真を選んでください。');
-            return false;
-          }
           setSyncStatus('saving');
           const { id, ...data } = machineObj;
           await setDoc(doc(getMachinesCol(), id), {
@@ -1309,7 +1388,11 @@
       }
 
       async function removeMachineAndReservations(machineId) {
-        if (!isCloudConnected || !currentUser || !db) return true;
+        if (!isCloudConnected || !currentUser || !db) {
+          const nextMachines = state.machines.filter(m => m.id !== machineId);
+          const nextReservations = state.reservations.filter(r => r.machineId !== machineId);
+          return saveLocalDataNow({ machines: nextMachines, reservations: nextReservations });
+        }
         try {
           setSyncStatus('saving');
           const relatedResIds = state.reservations
@@ -1333,7 +1416,10 @@
       }
 
       async function saveSharedSettingsNow() {
-        if (!isCloudConnected || !currentUser || !db) return;
+        if (!isCloudConnected || !currentUser || !db) {
+          saveLocalDataNow();
+          return;
+        }
         try {
           setSyncStatus('saving');
           await setDoc(getSharedSettingsDoc(), {
@@ -1359,6 +1445,7 @@
       }
 
       async function saveUserPrefsNow() {
+        saveLocalPrefsNow();
         if (!isCloudConnected || !currentUser || !db) return;
         try {
           await setDoc(getUserPrefsDoc(), {
@@ -1385,8 +1472,11 @@
           const metaSnap = await getDoc(getMetaDoc());
           if (metaSnap.exists()) return;
 
-          const mSnap = await getDocs(getMachinesCol());
-          if (!mSnap.empty) {
+          const [mSnap, rSnap] = await Promise.all([
+            getDocs(getMachinesCol()),
+            getDocs(getReservationsCol())
+          ]);
+          if (!mSnap.empty || !rSnap.empty) {
             await setDoc(getMetaDoc(), { seededAt: new Date().toISOString(), seedVersion: 1 }, { merge: true });
             return;
           }
@@ -1422,13 +1512,17 @@
           state.reservations = demo.reservations;
           state.settings = {
             ...state.settings,
+            fitRows: false,
             machineRowHeight: demo.settings.machineRowHeight,
             gridDensity: demo.settings.gridDensity,
             machineBorders: demo.settings.machineBorders,
             customColors: demo.settings.customColors
           };
-          return true;
+          const ok = saveLocalDataNow();
+          saveLocalPrefsNow();
+          return ok;
         }
+
         try {
           setSyncStatus('saving', '初期サンプルデータに戻しています...');
           const [mSnap, rSnap] = await Promise.all([
@@ -1456,49 +1550,27 @@
             customColors: demo.settings.customColors,
             updatedAt: new Date().toISOString()
           }));
-          addTasks.push(setDoc(getMetaDoc(), {
-            seededAt: new Date().toISOString(),
-            seedVersion: 1
-          }));
+          addTasks.push(setDoc(getMetaDoc(), { seededAt: new Date().toISOString(), seedVersion: 1 }, { merge: true }));
           await Promise.all(addTasks);
+
+          state.machines = demo.machines;
+          state.reservations = demo.reservations;
+          state.settings = {
+            ...state.settings,
+            fitRows: false,
+            machineRowHeight: demo.settings.machineRowHeight,
+            gridDensity: demo.settings.gridDensity,
+            machineBorders: demo.settings.machineBorders,
+            customColors: demo.settings.customColors
+          };
+          saveUserPrefsNow();
           setSyncStatus('synced');
           return true;
         } catch (err) {
           console.error('初期化エラー:', err);
-          setSyncStatus('error', '初期化に失敗しました');
-          showToast('データの初期化に失敗しました');
+          setSyncStatus('error', '初期サンプルデータへの復元に失敗しました');
+          showToast('初期化に失敗しました。通信環境を確認してください。');
           return false;
-        }
-      }
-
-      function handleRemoteUpdate(hasRemoteChange) {
-        if (dragState || (dragCreateState && dragCreateState.dragging)) {
-          pendingRemoteRender = true;
-          return;
-        }
-        renderAll();
-        if (!document.getElementById('machineModal').classList.contains('hidden')) {
-          renderMachineManageList();
-        }
-        if (!document.getElementById('settingsModal').classList.contains('hidden') &&
-            (!document.activeElement || document.activeElement.id !== 'machineBandSlider')) {
-          renderSettingsModal();
-        }
-        if (activeQuickResId) {
-          const exists = state.reservations.some(r => r.id === activeQuickResId);
-          if (!exists) {
-            closeQuickPopover();
-            showToast('表示中の予約が他の端末で削除されました');
-          } else {
-            renderQuickPopover();
-          }
-        }
-        if (hasRemoteChange) {
-          const nowMs = Date.now();
-          if (nowMs - lastRemoteToastAt > 2500) {
-            lastRemoteToastAt = nowMs;
-            showToast('他の端末の変更を反映しました');
-          }
         }
       }
 
@@ -1511,6 +1583,7 @@
           } catch (_) {}
         });
         unsubscribers = [];
+        let didInitialScroll = false;
 
         // 1. 機器一覧のリアルタイム監視
         unsubscribers.push(onSnapshot(
@@ -1527,6 +1600,10 @@
             if (hasLoadedReservations) state.isLoading = false;
             setSyncStatus('synced');
             handleRemoteUpdate(isRemote);
+            if (!didInitialScroll && !state.isLoading) {
+              didInitialScroll = true;
+              requestAnimationFrame(() => scrollToNow(false));
+            }
           },
           (error) => {
             console.error('機器データ監視エラー:', error);
@@ -1550,6 +1627,10 @@
             handleRemoteUpdate(isRemote);
             if (!document.getElementById('reservationModal').classList.contains('hidden')) {
               validateReservationForm();
+            }
+            if (!didInitialScroll && !state.isLoading) {
+              didInitialScroll = true;
+              requestAnimationFrame(() => scrollToNow(false));
             }
           },
           (error) => {
@@ -1622,17 +1703,50 @@
       async function initFirebaseAndSync() {
         if (!firebaseConfig) {
           state.isLoading = false;
-          const demo = createInitialDemoData();
-          state.machines = demo.machines;
-          state.reservations = demo.reservations;
-          state.settings = {
-            ...state.settings,
-            machineRowHeight: demo.settings.machineRowHeight,
-            gridDensity: demo.settings.gridDensity,
-            machineBorders: demo.settings.machineBorders,
-            customColors: demo.settings.customColors
-          };
-          document.getElementById('currentUserIdLabel').textContent = '一時モード（未接続）';
+          const saved = loadLocalData();
+          if (saved) {
+            state.machines = saved.machines;
+            state.reservations = saved.reservations;
+            if (saved.settings && typeof saved.settings === 'object') {
+              if (typeof saved.settings.machineRowHeight === 'number') {
+                state.settings.machineRowHeight = Math.max(44, Math.min(160, saved.settings.machineRowHeight));
+              }
+              if (['light', 'normal', 'dark'].includes(saved.settings.gridDensity)) {
+                state.settings.gridDensity = saved.settings.gridDensity;
+              }
+              if (saved.settings.machineBorders && typeof saved.settings.machineBorders === 'object') {
+                state.settings.machineBorders = saved.settings.machineBorders;
+              }
+              if (Array.isArray(saved.settings.customColors)) {
+                state.settings.customColors = saved.settings.customColors;
+              }
+            }
+          } else {
+            const demo = createInitialDemoData();
+            state.machines = demo.machines;
+            state.reservations = demo.reservations;
+            state.settings = {
+              ...state.settings,
+              machineRowHeight: demo.settings.machineRowHeight,
+              gridDensity: demo.settings.gridDensity,
+              machineBorders: demo.settings.machineBorders,
+              customColors: demo.settings.customColors
+            };
+            saveLocalDataNow();
+          }
+
+          const savedPrefs = loadLocalPrefs();
+          if (savedPrefs && typeof savedPrefs === 'object') {
+            if (typeof savedPrefs.lastUser === 'string') state.lastUser = savedPrefs.lastUser;
+            if (typeof savedPrefs.zoomPercent === 'number') {
+              state.settings.zoomPercent = Math.max(50, Math.min(300, savedPrefs.zoomPercent));
+            }
+            if (typeof savedPrefs.fitRows === 'boolean') {
+              state.settings.fitRows = savedPrefs.fitRows;
+            }
+          }
+
+          document.getElementById('currentUserIdLabel').textContent = 'ローカル保存（この端末のみ）';
           setSyncStatus('offline');
           renderAll();
           scrollToNow(false);
@@ -1642,30 +1756,27 @@
         try {
           setSyncStatus('connecting');
           const app = initializeApp(firebaseConfig);
-          db = getFirestore(app);
           auth = getAuth(app);
+          db = getFirestore(app);
 
-          const cred = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
-            ? await signInWithCustomToken(auth, __initial_auth_token)
-            : await signInAnonymously(auth);
-
-          currentUser = cred.user;
-          if (!currentUser) {
-            setSyncStatus('error', '認証に失敗しました');
-            return;
+          let cred;
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            cred = await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            cred = await signInAnonymously(auth);
           }
 
+          currentUser = cred.user;
           isCloudConnected = true;
           document.getElementById('currentUserIdLabel').textContent = currentUser.uid;
 
-          subscribeRealtimeData();
           await ensureInitialDemoData();
-          scrollToNow(false);
+          subscribeRealtimeData();
         } catch (err) {
-          console.error('Firebase初期化エラー:', err);
+          console.error('Firebase初期化・認証エラー:', err);
           state.isLoading = false;
-          document.getElementById('currentUserIdLabel').textContent = '接続失敗';
-          setSyncStatus('error', '共有サーバーへの接続に失敗しました。通信環境をご確認ください。');
+          document.getElementById('currentUserIdLabel').textContent = '接続エラー';
+          setSyncStatus('error', 'Firebaseへの接続に失敗しました。設定・匿名認証・承認済みドメインを確認してください。');
           renderAll();
         }
       }
@@ -1673,10 +1784,13 @@
       // ==========================================
       // 描画処理
       // ==========================================
+      function updateHeaderClock() {
+        const el = document.getElementById('headerClock');
+        if (el) el.textContent = formatHeaderClock(new Date());
+      }
+
       function renderAll() {
-        const now = new Date();
-        const clockEl = document.getElementById('headerClock');
-        if (clockEl) clockEl.textContent = formatHeaderClock(now);
+        updateHeaderClock();
         renderStatusCards();
         renderTimeline();
       }
@@ -1685,18 +1799,8 @@
       function renderStatusCards() {
         const grid = document.getElementById('machineStatusGrid');
         const summaryBadge = document.getElementById('statusSummaryBadge');
+        if (!grid || !summaryBadge) return;
         const now = new Date();
-
-        if (state.isLoading) {
-          grid.innerHTML = `
-            <div class="col-span-full bg-white border border-slate-200 rounded-xl p-4 text-center text-xs sm:text-sm text-slate-500 flex items-center justify-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-              <span>共有データを読み込み中...</span>
-            </div>
-          `;
-          summaryBadge.textContent = '読込中';
-          return;
-        }
 
         if (state.machines.length === 0) {
           grid.innerHTML = `
@@ -1862,7 +1966,7 @@
           const key = btn.getAttribute('data-row-height');
           const isActive = key === 'fit'
             ? !!state.settings.fitRows
-            : (!state.settings.fitRows && Math.abs(state.settings.machineRowHeight - (ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : 82)) <= 3);
+            : (!state.settings.fitRows && Math.abs(state.settings.machineRowHeight - (ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : DEFAULT_ROW_HEIGHT)) <= 3);
           if (isActive) {
             btn.className = 'row-height-btn px-2 py-1 rounded text-[11px] font-semibold bg-blue-600 text-white cursor-pointer';
           } else {
@@ -1989,12 +2093,12 @@
               // 行の高さに応じて1行 / 2行 / 3行（備考小文字）を最適化
               const availH = rowHeight - 10;
               let innerHtml = '';
-              if (availH < 48) {
+              if (availH < 44) {
                 // 極細：1行横並び
                 const oneLine = [r.userName, r.condition, r.note].filter(Boolean).join(' · ');
                 innerHtml = `<div class="text-[11px] font-bold truncate leading-tight">${escapeHtml(oneLine)}</div>`;
-              } else if (availH < 66) {
-                // 細い〜標準下部：2行（備考がある場合は条件行の末尾に小文字で表示）
+              } else if (availH < 52) {
+                // 細い：2行（備考がある場合は条件行の末尾に小文字で表示）
                 innerHtml = `
                   <div class="text-[11px] font-bold truncate leading-tight">${escapeHtml(r.userName)}</div>
                   <div class="text-[10px] opacity-95 truncate leading-tight">${escapeHtml(r.condition || formatMDHM(new Date(rs)) + '〜')}${r.note ? ` <span class="opacity-85">・${escapeHtml(r.note)}</span>` : ''}</div>
@@ -2007,11 +2111,11 @@
                   ${r.note ? `<div class="text-[11px] opacity-90 truncate leading-snug mt-0.5">${escapeHtml(r.note)}</div>` : ''}
                 `;
               } else {
-                // 標準〜太い：3行（備考を小さい10px文字で専用行表示）
+                // 標準(66px)〜太い：3行（備考を小さい文字で専用行表示）
                 innerHtml = `
-                  <div class="text-[11px] sm:text-xs font-bold truncate leading-tight">${escapeHtml(r.userName)}</div>
-                  <div class="text-[10px] sm:text-[11px] font-medium opacity-95 truncate leading-tight">${escapeHtml(r.condition || '')}</div>
-                  ${r.note ? `<div class="text-[10px] opacity-90 truncate leading-tight">${escapeHtml(r.note)}</div>` : ''}
+                  <div class="text-[11px] font-bold truncate leading-tight">${escapeHtml(r.userName)}</div>
+                  ${r.condition ? `<div class="text-[10px] font-medium opacity-95 truncate leading-tight">${escapeHtml(r.condition)}</div>` : ''}
+                  ${r.note ? `<div class="text-[9.5px] opacity-90 truncate leading-tight">${escapeHtml(r.note)}</div>` : ''}
                 `;
               }
 
@@ -3144,7 +3248,7 @@
         const preview = document.getElementById('machineBandPreview');
         if (preview) preview.style.height = `${curPx}px`;
         const previewNote = document.getElementById('machineBandPreviewNote');
-        if (previewNote) previewNote.classList.toggle('hidden', curPx < 62);
+        if (previewNote) previewNote.classList.toggle('hidden', curPx < 60);
 
         // 各機器の枠線設定
         const listEl = document.getElementById('machineBordersList');
@@ -3306,7 +3410,7 @@
               renderTimeline();
               return;
             }
-            const px = ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : 82;
+            const px = ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : DEFAULT_ROW_HEIGHT;
             state.settings.fitRows = false;
             state.settings.machineRowHeight = px;
             scheduleSaveUserPrefs(0);
@@ -3333,7 +3437,7 @@
 
         // 機器の帯の太さ（全機器一括）
         const applyMachineRowHeight = (val) => {
-          const clamped = Math.max(44, Math.min(160, Math.round(Number(val) || 82)));
+          const clamped = Math.max(44, Math.min(160, Math.round(Number(val) || DEFAULT_ROW_HEIGHT)));
           state.settings.fitRows = false;
           state.settings.machineRowHeight = clamped;
           scheduleSaveUserPrefs(180);
