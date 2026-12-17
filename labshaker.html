@@ -16,6 +16,11 @@
       color: #0f172a;
       -webkit-tap-highlight-color: transparent;
     }
+    /* スマホのアドレスバー変動を含めて画面高さを埋める */
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
 
     /* タイムラインスクロールバーを控えめに見やすく */
     .timeline-scroll::-webkit-scrollbar {
@@ -251,7 +256,7 @@
   </header>
 
   <!-- ==================== メインコンテンツ ==================== -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-2.5 sm:py-3 space-y-2.5">
+  <main class="flex-grow shrink-0 basis-auto flex flex-col max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2.5 pb-1.5 sm:pt-3 sm:pb-2 gap-2.5">
 
     <!-- ===== 1. 現在の稼働状況（コンパクト表示） ===== -->
     <section aria-labelledby="statusSectionTitle" class="space-y-1.5">
@@ -272,7 +277,7 @@
     </section>
 
     <!-- ===== 2. タイムライン（ガントチャート形式） ===== -->
-    <section aria-labelledby="timelineSectionTitle" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <section aria-labelledby="timelineSectionTitle" class="flex-grow shrink-0 basis-auto flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
       <!-- タイムライン操作ツールバー -->
       <div class="px-3 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
         <!-- 左：タイトルと日付ナビ・表示日数（7日/14日のみ） -->
@@ -322,15 +327,15 @@
       </div>
 
       <!-- タイムライン描画キャンバス（横スクロール領域） -->
-      <div id="timelineScrollContainer" class="timeline-scroll overflow-x-auto overflow-y-visible relative bg-white">
-        <div id="timelineCanvas" class="relative min-w-full"></div>
+      <div id="timelineScrollContainer" class="timeline-scroll flex-grow shrink-0 basis-auto flex flex-col overflow-x-auto overflow-y-visible relative bg-white">
+        <div id="timelineCanvas" class="flex-grow shrink-0 basis-auto flex flex-col relative min-w-full"></div>
       </div>
     </section>
 
   </main>
 
   <!-- ==================== フッター（共有・同期ステータス） ==================== -->
-  <footer class="max-w-7xl w-full mx-auto px-3 sm:px-6 pb-4 pt-1">
+  <footer class="max-w-7xl w-full mx-auto px-3 sm:px-6 pb-2.5 pt-0.5 shrink-0">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-500">
       <div class="flex items-center gap-2">
         <span id="footerSyncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
@@ -1947,8 +1952,27 @@
           }).join('');
         }
 
+        // 機器が0台または読込中は中央揃え、機器がある場合は下部余白に連続グリッドを表示
+        const rowsContainerClass = state.machines.length === 0
+          ? 'flex flex-col flex-grow justify-center bg-white'
+          : 'flex flex-col gap-[3px] py-[2px] bg-slate-100/70';
+
+        // 機器行の下に余白が出たとき、時間グリッド線と現在時刻線を下端まで引き伸ばす
+        // （.timeline-row / .timeline-track を付けずドラッグ移動や誤クリックの対象外にする）
+        const fillerRowHtml = state.machines.length > 0
+          ? `
+            <div class="timeline-filler-row flex bg-white overflow-hidden" style="flex: 1 0 0px;" aria-hidden="true">
+              <div class="tl-left-col sticky left-0 z-20 bg-slate-50/70 border-r border-slate-200 shrink-0"></div>
+              <div class="relative shrink-0 bg-slate-50/30" style="width:${totalWidth}px;">
+                ${verticalGridHtml}
+                ${nowIndicatorHtml}
+              </div>
+            </div>
+          `
+          : '';
+
         canvas.innerHTML = `
-          <div class="flex flex-col" style="width:max-content; min-width:100%;">
+          <div class="flex flex-col flex-grow shrink-0 basis-auto" style="width:max-content; min-width:100%;">
             <!-- 日付・時間軸ヘッダー -->
             <div class="flex border-b border-slate-300 bg-white sticky top-0 z-20">
               <div class="tl-left-col sticky left-0 z-30 bg-slate-50 border-r border-slate-200 px-2.5 flex items-center shrink-0">
@@ -1961,9 +1985,12 @@
             </div>
 
             <!-- 機器行一覧 -->
-            <div class="flex flex-col gap-[3px] py-[2px] bg-slate-100/70">
+            <div class="${rowsContainerClass}">
               ${rowsHtml}
             </div>
+
+            <!-- 下部余白を埋める連続グリッド行 -->
+            ${fillerRowHtml}
           </div>
         `;
 
