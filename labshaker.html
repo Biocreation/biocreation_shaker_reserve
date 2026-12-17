@@ -22,6 +22,63 @@
       min-height: 100dvh;
     }
 
+    /* アプリ全体シェル（Tailwind読み込み前でも確実に縦幅を使い切る） */
+    .app-main {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-timeline-section {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 300px;
+    }
+    .app-timeline-scroll {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      overflow-x: auto;
+      overflow-y: auto;
+      min-height: 220px;
+    }
+    .app-timeline-canvas {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      min-width: 100%;
+    }
+    .timeline-inner-shell {
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
+      width: max-content;
+      min-width: 100%;
+    }
+
+    /* PC画面（1024px以上かつ高さ520px以上）では1画面にぴったり収め、下部余白をゼロにする */
+    @media (min-width: 1024px) and (min-height: 520px) {
+      html, body {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      .app-main {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .app-timeline-section {
+        flex: 1 1 0%;
+        min-height: 0;
+      }
+      .app-timeline-scroll {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow: auto;
+      }
+    }
+
     /* タイムラインスクロールバーを控えめに見やすく */
     .timeline-scroll::-webkit-scrollbar {
       height: 10px;
@@ -156,12 +213,11 @@
       width: 2px;
       background-color: #ef4444;
       pointer-events: none;
-      z-index: 22;
+      z-index: 15;
     }
 
-    /* トースト表示アニメーション */
     @keyframes toastFadeIn {
-      from { opacity: 0; transform: translate(-50%, 10px); }
+      from { opacity: 0; transform: translate(-50%, 8px); }
       to { opacity: 1; transform: translate(-50%, 0); }
     }
     .toast-anim {
@@ -203,8 +259,8 @@
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 overflow-x-hidden">
 
   <!-- ==================== ヘッダー ==================== -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="max-w-7xl w-full mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2">
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shrink-0">
+    <div class="w-full px-3 sm:px-5 py-2 flex items-center justify-between gap-2">
       <!-- ロゴ・タイトル・現在時刻・同期ステータス -->
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
@@ -256,10 +312,10 @@
   </header>
 
   <!-- ==================== メインコンテンツ ==================== -->
-  <main class="flex-grow shrink-0 basis-auto flex flex-col max-w-7xl w-full mx-auto px-3 sm:px-6 pt-2.5 pb-1.5 sm:pt-3 sm:pb-2 gap-2.5">
+  <main class="app-main w-full px-3 sm:px-5 pt-2 pb-1.5 gap-2">
 
     <!-- ===== 1. 現在の稼働状況（コンパクト表示） ===== -->
-    <section aria-labelledby="statusSectionTitle" class="space-y-1.5">
+    <section aria-labelledby="statusSectionTitle" class="shrink-0 space-y-1.5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <h2 id="statusSectionTitle" class="text-xs sm:text-sm font-bold text-slate-800">現在の稼働状況</h2>
@@ -273,13 +329,13 @@
       </div>
 
       <!-- コンパクトカード一覧 -->
-      <div id="machineStatusGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+      <div id="machineStatusGrid" class="grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));"></div>
     </section>
 
     <!-- ===== 2. タイムライン（ガントチャート形式） ===== -->
-    <section aria-labelledby="timelineSectionTitle" class="flex-grow shrink-0 basis-auto flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <section aria-labelledby="timelineSectionTitle" class="app-timeline-section bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
       <!-- タイムライン操作ツールバー -->
-      <div class="px-3 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+      <div class="shrink-0 px-3 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
         <!-- 左：タイトルと日付ナビ・表示日数（7日/14日のみ） -->
         <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <h2 id="timelineSectionTitle" class="text-xs sm:text-sm font-bold text-slate-800 mr-1">タイムライン</h2>
@@ -316,27 +372,28 @@
             <button type="button" data-row-height="normal" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer">標準</button>
             <button type="button" data-row-height="large" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer">太い</button>
             <button type="button" data-row-height="xlarge" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer">特大</button>
+            <button type="button" data-row-height="fit" class="row-height-btn px-2 py-1 rounded text-[11px] font-medium transition cursor-pointer" title="機器の帯を画面の高さに合わせて均等に表示">均等</button>
           </div>
         </div>
       </div>
 
       <!-- 操作ヒント（控えめな1行） -->
-      <div class="px-3 py-1 bg-blue-50/50 border-b border-slate-100 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+      <div class="shrink-0 px-3 py-1 bg-blue-50/50 border-b border-slate-100 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-0.5">
         <span>・空き帯をクリック＆スライドで範囲指定予約（スマホは長押しスライド／短タップ）</span>
         <span>・予約帯をクリックで長さ・色調整、ドラッグで時間・機器を移動、端ドラッグで伸縮</span>
       </div>
 
       <!-- タイムライン描画キャンバス（横スクロール領域） -->
-      <div id="timelineScrollContainer" class="timeline-scroll flex-grow shrink-0 basis-auto flex flex-col overflow-x-auto overflow-y-visible relative bg-white">
-        <div id="timelineCanvas" class="flex-grow shrink-0 basis-auto flex flex-col relative min-w-full"></div>
+      <div id="timelineScrollContainer" class="timeline-scroll app-timeline-scroll relative bg-white">
+        <div id="timelineCanvas" class="app-timeline-canvas relative"></div>
       </div>
     </section>
 
   </main>
 
   <!-- ==================== フッター（共有・同期ステータス） ==================== -->
-  <footer class="max-w-7xl w-full mx-auto px-3 sm:px-6 pb-2.5 pt-0.5 shrink-0">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-500">
+  <footer class="w-full px-3 sm:px-5 pb-2 pt-0.5 shrink-0">
+    <div class="w-full flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11px] text-slate-500 border-t border-slate-200 pt-2">
       <div class="flex items-center gap-2">
         <span id="footerSyncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
         <span id="footerSyncText">リアルタイム共有に接続しています...</span>
@@ -589,6 +646,7 @@
             <h4 class="text-xs sm:text-sm font-bold text-slate-800">機器の帯の太さ（全機器一括）</h4>
             <span id="machineBandPxLabel" class="text-xs font-mono font-bold text-blue-700">82px</span>
           </div>
+          <p id="machineBandFitNotice" class="hidden text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1.5">現在タイムラインで「均等（画面の高さに合わせる）」が有効です。下のボタンやスライダーを操作すると固定の高さに切り替わります。</p>
           <div class="flex flex-wrap gap-1.5">
             <button type="button" data-row-px="52" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">極細 (52px)</button>
             <button type="button" data-row-px="64" class="machine-band-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer">細い (64px)</button>
@@ -721,6 +779,7 @@
         isLoading: true,
         settings: {
           zoomPercent: 100,         // 50 〜 300（ユーザーごと）
+          fitRows: true,            // PC画面で機器の帯を画面高さに均等フィット（ユーザーごと）
           machineRowHeight: 82,     // 44 〜 160 (px) 機器の帯の太さ（全員共有）
           gridDensity: 'normal',    // 'light' | 'normal' | 'dark'（全員共有）
           machineBorders: {},       // { [machineId]: { color, width, style } }（全員共有）
@@ -749,6 +808,7 @@
       let colorPickerCtx = null; // { anchorEl, currentColor, onSelect }
       let toastTimer = null;
       let resizeTimer = null;
+      let lastScrollerHeight = 0;
       let lastTimelineMetrics = { totalWidth: 0, viewStartMs: 0, viewEndMs: 0 };
 
       // ==========================================
@@ -1304,6 +1364,7 @@
           await setDoc(getUserPrefsDoc(), {
             lastUser: state.lastUser || '',
             zoomPercent: state.settings.zoomPercent || 100,
+            fitRows: !!state.settings.fitRows,
             updatedAt: new Date().toISOString()
           }, { merge: true });
         } catch (err) {
@@ -1518,8 +1579,7 @@
             }
             if (isRemote && !(dragState || (dragCreateState && dragCreateState.dragging))) {
               renderAll();
-              if (!document.getElementById('settingsModal').classList.contains('hidden') &&
-                  (!document.activeElement || document.activeElement.id !== 'machineBandSlider')) {
+              if (!document.getElementById('settingsModal').classList.contains('hidden')) {
                 renderSettingsModal();
               }
             }
@@ -1529,17 +1589,28 @@
           }
         ));
 
-        // 4. 個人設定（前回入力名・ズーム倍率）の監視
+        // 4. 個人設定（前回入力名・ズーム倍率・均等表示）の監視
         unsubscribers.push(onSnapshot(
           getUserPrefsDoc(),
           (docSnap) => {
             if (!docSnap.exists()) return;
             const d = docSnap.data();
+            let shouldRender = false;
             if (typeof d.lastUser === 'string') state.lastUser = d.lastUser;
             if (typeof d.zoomPercent === 'number' &&
                 (!document.activeElement || document.activeElement.id !== 'zoomSlider')) {
               state.settings.zoomPercent = Math.max(50, Math.min(300, d.zoomPercent));
+              shouldRender = true;
+            }
+            if (typeof d.fitRows === 'boolean') {
+              state.settings.fitRows = d.fitRows;
+              shouldRender = true;
+            }
+            if (shouldRender) {
               renderTimeline();
+              if (!document.getElementById('settingsModal').classList.contains('hidden')) {
+                renderSettingsModal();
+              }
             }
           },
           (error) => {
@@ -1746,6 +1817,25 @@
         return { hour: '#e2e8f0', sixHour: '#cbd5e1', day: '#64748b' };
       }
 
+      // PC画面の縦幅に合わせて各機器行の最適な高さを算出（均等表示モード）
+      function getEffectiveRowHeight() {
+        const isDesktopFit = window.innerWidth >= 1024 && window.innerHeight >= 520;
+        if (!state.settings.fitRows || !isDesktopFit || state.machines.length === 0) {
+          return state.settings.machineRowHeight;
+        }
+        const scroller = document.getElementById('timelineScrollContainer');
+        const availH = scroller ? scroller.clientHeight : 0;
+        if (availH <= 0) {
+          return state.settings.machineRowHeight;
+        }
+        const n = state.machines.length;
+        const headerH = 45; // 日付行(24px) + 時間行(20px) + 下線(1px)
+        const overhead = 4 + Math.max(0, n - 1) * 3; // py-[2px] + gap-[3px]
+        const fitPx = Math.floor((availH - headerH - overhead - 2) / n);
+        // 機器数が増えても読みやすさを保つ最小56px、少台数時の過大拡大を防ぐ上限240px
+        return Math.max(56, Math.min(240, fitPx));
+      }
+
       // 2. タイムライン（ガントチャート）描画
       function renderTimeline() {
         const canvas = document.getElementById('timelineCanvas');
@@ -1770,8 +1860,10 @@
 
         document.querySelectorAll('.row-height-btn').forEach(btn => {
           const key = btn.getAttribute('data-row-height');
-          const targetPx = ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : 82;
-          if (Math.abs(state.settings.machineRowHeight - targetPx) <= 3) {
+          const isActive = key === 'fit'
+            ? !!state.settings.fitRows
+            : (!state.settings.fitRows && Math.abs(state.settings.machineRowHeight - (ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : 82)) <= 3);
+          if (isActive) {
             btn.className = 'row-height-btn px-2 py-1 rounded text-[11px] font-semibold bg-blue-600 text-white cursor-pointer';
           } else {
             btn.className = 'row-height-btn px-2 py-1 rounded text-[11px] font-medium text-slate-600 hover:bg-slate-100 cursor-pointer';
@@ -1792,7 +1884,7 @@
 
         const pxPerHour = BASE_PX_PER_HOUR * (state.settings.zoomPercent / 100);
         const totalWidth = Math.max(480, Math.round(totalHours * pxPerHour));
-        const rowHeight = state.settings.machineRowHeight;
+        const rowHeight = getEffectiveRowHeight();
         const gridColors = getGridLineColors();
 
         lastTimelineMetrics = { totalWidth, viewStartMs, viewEndMs };
@@ -1860,8 +1952,11 @@
 
             // 機器帯の太さに応じて左列のレイアウトを調整
             const isThinRow = rowHeight < 60;
-            const thumbSize = isThinRow ? 'w-7 h-7' : 'w-9 h-9';
-            const thumbIcon = isThinRow ? 'w-4 h-4 text-slate-400' : 'w-5 h-5 text-slate-400';
+            const isTallRow = rowHeight >= 130;
+            const thumbSize = isThinRow ? 'w-7 h-7' : (isTallRow ? 'w-12 h-12' : 'w-9 h-9');
+            const thumbIcon = isThinRow ? 'w-4 h-4 text-slate-400' : (isTallRow ? 'w-6 h-6 text-slate-400' : 'w-5 h-5 text-slate-400');
+            const nameSizeCls = isTallRow ? 'text-xs sm:text-sm' : 'text-[11px] sm:text-xs';
+            const memoClampCls = isTallRow ? 'line-clamp-2' : 'truncate';
 
             // 当該機器の予約ブロック描画
             const resList = state.reservations
@@ -1904,8 +1999,15 @@
                   <div class="text-[11px] font-bold truncate leading-tight">${escapeHtml(r.userName)}</div>
                   <div class="text-[10px] opacity-95 truncate leading-tight">${escapeHtml(r.condition || formatMDHM(new Date(rs)) + '〜')}${r.note ? ` <span class="opacity-85">・${escapeHtml(r.note)}</span>` : ''}</div>
                 `;
+              } else if (availH >= 110) {
+                // 均等拡大・特大：読みやすくゆとりのある3行表示
+                innerHtml = `
+                  <div class="text-xs sm:text-sm font-bold truncate leading-snug">${escapeHtml(r.userName)}</div>
+                  ${r.condition ? `<div class="text-[11px] sm:text-xs font-medium opacity-95 truncate leading-snug">${escapeHtml(r.condition)}</div>` : ''}
+                  ${r.note ? `<div class="text-[11px] opacity-90 truncate leading-snug mt-0.5">${escapeHtml(r.note)}</div>` : ''}
+                `;
               } else {
-                // 標準〜特大：3行（備考を小さい10px文字で専用行表示）
+                // 標準〜太い：3行（備考を小さい10px文字で専用行表示）
                 innerHtml = `
                   <div class="text-[11px] sm:text-xs font-bold truncate leading-tight">${escapeHtml(r.userName)}</div>
                   <div class="text-[10px] sm:text-[11px] font-medium opacity-95 truncate leading-tight">${escapeHtml(r.condition || '')}</div>
@@ -1935,11 +2037,11 @@
 
             return `
               <div class="timeline-row flex bg-white" data-row-machine-id="${escapeHtml(m.id)}" style="${rowBorderStyle} height:${rowHeight}px;">
-                <div class="tl-left-col sticky left-0 z-20 bg-white border-r border-slate-200 px-2 flex items-center gap-2 shrink-0 overflow-hidden" style="${leftBorderStyle}">
+                <div class="tl-left-col sticky left-0 z-20 bg-white border-r border-slate-200 px-2.5 flex items-center gap-2.5 shrink-0 overflow-hidden" style="${leftBorderStyle}">
                   ${renderMachineThumbHtml(m.photoDataUrl, thumbSize, thumbIcon)}
                   <div class="min-w-0 flex-1">
-                    <div class="text-[11px] sm:text-xs font-bold text-slate-900 truncate leading-tight" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
-                    ${!isThinRow && m.memo ? `<div class="text-[10px] text-slate-500 truncate leading-tight mt-0.5 hidden sm:block" title="${escapeHtml(m.memo)}">${escapeHtml(m.memo)}</div>` : ''}
+                    <div class="${nameSizeCls} font-bold text-slate-900 truncate leading-tight" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
+                    ${!isThinRow && m.memo ? `<div class="text-[10px] text-slate-500 ${memoClampCls} leading-tight mt-0.5 hidden sm:block" title="${escapeHtml(m.memo)}">${escapeHtml(m.memo)}</div>` : ''}
                   </div>
                 </div>
                 <div class="timeline-track relative shrink-0" data-track-machine-id="${escapeHtml(m.id)}" style="width:${totalWidth}px; height:100%;">
@@ -1954,14 +2056,14 @@
 
         // 機器が0台または読込中は中央揃え、機器がある場合は下部余白に連続グリッドを表示
         const rowsContainerClass = state.machines.length === 0
-          ? 'flex flex-col flex-grow justify-center bg-white'
-          : 'flex flex-col gap-[3px] py-[2px] bg-slate-100/70';
+          ? 'flex flex-col flex-1 justify-center bg-white'
+          : 'shrink-0 flex flex-col gap-[3px] py-[2px] bg-slate-100/70';
 
         // 機器行の下に余白が出たとき、時間グリッド線と現在時刻線を下端まで引き伸ばす
         // （.timeline-row / .timeline-track を付けずドラッグ移動や誤クリックの対象外にする）
         const fillerRowHtml = state.machines.length > 0
           ? `
-            <div class="timeline-filler-row flex bg-white overflow-hidden" style="flex: 1 0 0px;" aria-hidden="true">
+            <div class="timeline-filler-row flex bg-white overflow-hidden min-h-0" style="flex: 1 0 0px;" aria-hidden="true">
               <div class="tl-left-col sticky left-0 z-20 bg-slate-50/70 border-r border-slate-200 shrink-0"></div>
               <div class="relative shrink-0 bg-slate-50/30" style="width:${totalWidth}px;">
                 ${verticalGridHtml}
@@ -1972,9 +2074,9 @@
           : '';
 
         canvas.innerHTML = `
-          <div class="flex flex-col flex-grow shrink-0 basis-auto" style="width:max-content; min-width:100%;">
+          <div class="timeline-inner-shell">
             <!-- 日付・時間軸ヘッダー -->
-            <div class="flex border-b border-slate-300 bg-white sticky top-0 z-20">
+            <div class="shrink-0 flex border-b border-slate-300 bg-white sticky top-0 z-20">
               <div class="tl-left-col sticky left-0 z-30 bg-slate-50 border-r border-slate-200 px-2.5 flex items-center shrink-0">
                 <span class="text-[11px] font-bold text-slate-600">機器</span>
               </div>
@@ -3024,14 +3126,16 @@
 
         // 機器の帯の太さ（全機器一括）
         const curPx = state.settings.machineRowHeight;
-        document.getElementById('machineBandPxLabel').textContent = `${curPx}px`;
+        const fitNotice = document.getElementById('machineBandFitNotice');
+        if (fitNotice) fitNotice.classList.toggle('hidden', !state.settings.fitRows);
+        document.getElementById('machineBandPxLabel').textContent = state.settings.fitRows ? `均等（基準 ${curPx}px）` : `${curPx}px`;
         const bandSlider = document.getElementById('machineBandSlider');
         if (bandSlider && document.activeElement !== bandSlider) {
           bandSlider.value = String(curPx);
         }
         document.querySelectorAll('.machine-band-btn').forEach(btn => {
           const targetPx = Number(btn.getAttribute('data-row-px'));
-          if (curPx === targetPx) {
+          if (!state.settings.fitRows && curPx === targetPx) {
             btn.className = 'machine-band-btn px-2.5 py-1.5 rounded-lg border border-blue-600 bg-blue-600 text-white text-xs font-semibold cursor-pointer';
           } else {
             btn.className = 'machine-band-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer';
@@ -3179,17 +3283,33 @@
           scheduleSaveUserPrefs(200);
           renderTimeline();
         };
-        document.getElementById('btnZoomOut').addEventListener('click', () => applyZoom(state.settings.zoomPercent - 20));
-        document.getElementById('btnZoomIn').addEventListener('click', () => applyZoom(state.settings.zoomPercent + 20));
-        document.getElementById('zoomSlider').addEventListener('input', (e) => applyZoom(Number(e.target.value)));
-        document.getElementById('btnZoomReset').addEventListener('click', () => applyZoom(100));
+        document.getElementById('zoomSlider').addEventListener('input', (e) => {
+          applyZoom(Number(e.target.value));
+        });
+        document.getElementById('btnZoomOut').addEventListener('click', () => {
+          applyZoom(state.settings.zoomPercent - 20);
+        });
+        document.getElementById('btnZoomIn').addEventListener('click', () => {
+          applyZoom(state.settings.zoomPercent + 20);
+        });
+        document.getElementById('btnZoomReset').addEventListener('click', () => {
+          applyZoom(100);
+        });
 
-        // タイムライン縦軸（機器の帯の太さ・全員共有）
+        // タイムライン縦軸（機器の帯の太さ・均等モード切替）
         document.querySelectorAll('.row-height-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             const key = btn.getAttribute('data-row-height');
+            if (key === 'fit') {
+              state.settings.fitRows = true;
+              scheduleSaveUserPrefs(0);
+              renderTimeline();
+              return;
+            }
             const px = ROW_HEIGHT_MAP[key] ? ROW_HEIGHT_MAP[key].px : 82;
+            state.settings.fitRows = false;
             state.settings.machineRowHeight = px;
+            scheduleSaveUserPrefs(0);
             scheduleSaveSharedSettings(0);
             renderTimeline();
           });
@@ -3214,7 +3334,9 @@
         // 機器の帯の太さ（全機器一括）
         const applyMachineRowHeight = (val) => {
           const clamped = Math.max(44, Math.min(160, Math.round(Number(val) || 82)));
+          state.settings.fitRows = false;
           state.settings.machineRowHeight = clamped;
+          scheduleSaveUserPrefs(180);
           scheduleSaveSharedSettings(180);
           renderSettingsModal();
           renderTimeline();
@@ -3600,6 +3722,23 @@
         bindEvents();
         renderAll();
         initFirebaseAndSync();
+
+        // レイアウト確定後に均等高さを再計算し、領域リサイズにも追従する
+        requestAnimationFrame(() => renderTimeline());
+        const scrollerEl = document.getElementById('timelineScrollContainer');
+        if (scrollerEl && typeof ResizeObserver === 'function') {
+          lastScrollerHeight = scrollerEl.clientHeight;
+          const ro = new ResizeObserver(() => {
+            const h = scrollerEl.clientHeight;
+            if (Math.abs(h - lastScrollerHeight) >= 2) {
+              lastScrollerHeight = h;
+              if (state.settings.fitRows) {
+                renderTimeline();
+              }
+            }
+          });
+          ro.observe(scrollerEl);
+        }
 
         // 1分ごとに現在時刻・ステータス・インジケーターを更新
         setInterval(() => {
