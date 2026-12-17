@@ -288,6 +288,13 @@
 
       <!-- アクションボタン群 -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- 管理者モードON時のみ表示するワンクリック解除ボタン -->
+        <button id="btnHeaderExitAdminMode" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-amber-300 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer shrink-0" title="クリックして管理者モードを解除（OFF）">
+          <span>🔓</span>
+          <span class="hidden sm:inline">管理者モード解除</span>
+          <span class="sm:hidden">管理解除</span>
+        </button>
+
         <!-- ユーザー名登録・変更ボタン -->
         <button id="btnOpenUserProfile" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer max-w-[140px] sm:max-w-[180px]" title="あなたの使用者名を登録・変更">
           <svg class="w-4 h-4 shrink-0 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -713,9 +720,12 @@
                 <button id="btnAdminModeConfirmOn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold cursor-pointer">ONにする</button>
                 <button id="btnAdminModeConfirmCancel" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-medium cursor-pointer">キャンセル</button>
               </div>
+              <div id="adminModeActiveBox" class="hidden pt-2">
+                <button id="btnAdminModeOff" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold cursor-pointer">管理者モードを解除（OFFにする）</button>
+              </div>
             </div>
             <button id="btnToggleAdminMode" type="button" role="switch" aria-checked="false" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500">
-              <span id="adminModeKnob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition translate-x-0"></span>
+              <span id="adminModeKnob" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform"></span>
             </button>
           </div>
         </section>
@@ -844,7 +854,15 @@
         envFirebaseConfig = null;
       }
       // Netlify等の外部サービスへ公開して使う場合は、下の null をご自身の Firebase 設定オブジェクトに置き換えてください
-      const MANUAL_FIREBASE_CONFIG = null;
+      const MANUAL_FIREBASE_CONFIG =  {
+  apiKey: "AIzaSyCWIbgigAOjBMvFF7VgLHF2FbNEcB_Ab08",
+  authDomain: "biocreation-shaker-reserve.firebaseapp.com",
+  projectId: "biocreation-shaker-reserve",
+  storageBucket: "biocreation-shaker-reserve.firebasestorage.app",
+  messagingSenderId: "114526910148",
+  appId: "1:114526910148:web:957612460c92baba1e3b91"
+};
+
       const firebaseConfig = envFirebaseConfig || MANUAL_FIREBASE_CONFIG;
 
       const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -971,6 +989,38 @@
         }
         const myName = (state.registeredName || '').trim();
         return Boolean(myName && res.userName === myName);
+      }
+
+      // 既存予約更新時のownerId解決（管理者モードで他人の旧予約を操作しても自分のUIDで上書きしない）
+      function resolveOwnerIdForUpdate(prevRes) {
+        if (!prevRes) return getCurrentUserId();
+        if (prevRes.ownerId) return prevRes.ownerId;
+        const myName = (state.registeredName || '').trim();
+        if (myName && prevRes.userName === myName) {
+          return getCurrentUserId();
+        }
+        return '';
+      }
+
+      // 管理者モードのON/OFF切替を一元管理
+      function setAdminMode(enabled) {
+        state.adminMode = Boolean(enabled);
+        const confirmBox = document.getElementById('adminModeConfirmBox');
+        if (confirmBox) confirmBox.classList.add('hidden');
+        const headerExitBtn = document.getElementById('btnHeaderExitAdminMode');
+        if (headerExitBtn) headerExitBtn.classList.toggle('hidden', !state.adminMode);
+
+        // 管理者モード解除時、選択中の予約が編集不可になっていればポップオーバーも最新化
+        if (!document.getElementById('settingsModal').classList.contains('hidden')) {
+          renderSettingsModal();
+        }
+        renderTimeline();
+        if (activeQuickResId) {
+          renderQuickPopover();
+        }
+        showToast(state.adminMode
+          ? '管理者モードをONにしました（全予約の編集が可能です）'
+          : '管理者モードを解除（OFF）にしました');
       }
 
       function updateHeaderUserBadge() {
@@ -2881,7 +2931,7 @@
             const prevRes = { ...state.reservations[idx] };
             const nextRes = {
               ...prevRes,
-              ownerId: prevRes.ownerId || getCurrentUserId(),
+              ownerId: resolveOwnerIdForUpdate(prevRes),
               machineId: ds.newMachineId,
               startISO: new Date(ds.newStartMs).toISOString(),
               endISO: new Date(ds.newEndMs).toISOString()
@@ -3088,7 +3138,7 @@
               const idx = state.reservations.findIndex(r => r.id === targetResId);
               if (idx !== -1) {
                 const prevRes = { ...state.reservations[idx] };
-                const nextRes = { ...prevRes, ownerId: prevRes.ownerId || getCurrentUserId(), color: hex };
+                const nextRes = { ...prevRes, ownerId: resolveOwnerIdForUpdate(prevRes), color: hex };
                 state.reservations[idx] = nextRes;
                 renderTimeline();
                 renderQuickPopover();
@@ -3149,7 +3199,7 @@
 
         const nextRes = {
           ...prevRes,
-          ownerId: prevRes.ownerId || getCurrentUserId(),
+          ownerId: resolveOwnerIdForUpdate(prevRes),
           startISO: new Date(startMs).toISOString(),
           endISO: new Date(endMs).toISOString()
         };
@@ -3347,7 +3397,7 @@
 
         const nextRes = {
           ...prevRes,
-          ownerId: prevRes.ownerId || getCurrentUserId(),
+          ownerId: resolveOwnerIdForUpdate(prevRes),
           machineId: targetMachineId,
           startISO: new Date(newStartMs).toISOString(),
           endISO: new Date(newEndMs).toISOString()
@@ -3760,11 +3810,15 @@
       // 設定モードモーダル（グリッド濃さ・機器帯の太さ・各機器の枠線）
       // ==========================================
       function openSettingsModal() {
+        const confirmBox = document.getElementById('adminModeConfirmBox');
+        if (confirmBox) confirmBox.classList.add('hidden');
         renderSettingsModal();
         document.getElementById('settingsModal').classList.remove('hidden');
       }
 
       function closeSettingsModal() {
+        const confirmBox = document.getElementById('adminModeConfirmBox');
+        if (confirmBox) confirmBox.classList.add('hidden');
         document.getElementById('settingsModal').classList.add('hidden');
       }
 
@@ -3900,14 +3954,16 @@
         const toggleBtn = document.getElementById('btnToggleAdminMode');
         const knob = document.getElementById('adminModeKnob');
         const badge = document.getElementById('adminModeBadge');
+        const activeBox = document.getElementById('adminModeActiveBox');
+        const headerExitBtn = document.getElementById('btnHeaderExitAdminMode');
         if (toggleBtn && knob && badge) {
           toggleBtn.setAttribute('aria-checked', String(state.adminMode));
-          toggleBtn.classList.toggle('bg-amber-600', state.adminMode);
-          toggleBtn.classList.toggle('bg-slate-300', !state.adminMode);
-          knob.classList.toggle('translate-x-5', state.adminMode);
-          knob.classList.toggle('translate-x-0', !state.adminMode);
+          toggleBtn.style.backgroundColor = state.adminMode ? '#d97706' : '#cbd5e1';
+          knob.style.transform = state.adminMode ? 'translateX(20px)' : 'translateX(0px)';
           badge.classList.toggle('hidden', !state.adminMode);
         }
+        if (activeBox) activeBox.classList.toggle('hidden', !state.adminMode);
+        if (headerExitBtn) headerExitBtn.classList.toggle('hidden', !state.adminMode);
       }
 
       // ==========================================
@@ -3915,6 +3971,9 @@
       // ==========================================
       function bindEvents() {
         // ヘッダー
+        document.getElementById('btnHeaderExitAdminMode').addEventListener('click', () => {
+          if (state.adminMode) setAdminMode(false);
+        });
         document.getElementById('btnNewReservation').addEventListener('click', () => openReservationModal());
         document.getElementById('btnOpenMachines').addEventListener('click', openMachineModal);
         document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
@@ -3976,15 +4035,19 @@
         document.getElementById('btnToggleAdminMode').addEventListener('click', () => {
           const confirmBox = document.getElementById('adminModeConfirmBox');
           if (state.adminMode) {
-            state.adminMode = false;
-            confirmBox.classList.add('hidden');
-            renderSettingsModal();
-            renderTimeline();
-            if (activeQuickResId) renderQuickPopover();
-            showToast('管理者モードをOFFにしました');
+            setAdminMode(false);
           } else {
             confirmBox.classList.remove('hidden');
           }
+        });
+        document.getElementById('btnAdminModeOff').addEventListener('click', () => {
+          setAdminMode(false);
+        });
+        document.getElementById('btnAdminModeConfirmCancel').addEventListener('click', () => {
+          document.getElementById('adminModeConfirmBox').classList.add('hidden');
+        });
+        document.getElementById('btnAdminModeConfirmOn').addEventListener('click', () => {
+          setAdminMode(true);
         });
         document.getElementById('btnAdminModeConfirmCancel').addEventListener('click', () => {
           document.getElementById('adminModeConfirmBox').classList.add('hidden');
@@ -4215,7 +4278,7 @@
           const existingRes = editId ? state.reservations.find(r => r.id === editId) : null;
           const targetRes = {
             id: editId || generateId('res'),
-            ownerId: existingRes ? (existingRes.ownerId || getCurrentUserId()) : getCurrentUserId(),
+            ownerId: existingRes ? resolveOwnerIdForUpdate(existingRes) : getCurrentUserId(),
             machineId,
             userName,
             condition,
