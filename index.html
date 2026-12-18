@@ -290,21 +290,34 @@
       padding-bottom: 76px;
     }
     body.is-mobile-view.mobile-tab-timeline .app-main {
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 88px;
     }
     body.is-mobile-view.mobile-tab-timeline #statusSection,
     body.is-mobile-view.mobile-tab-timeline #rulesSection {
       display: none !important;
     }
     body.is-mobile-view.mobile-tab-timeline #timelineSection {
-      flex: 1 1 0%;
-      min-height: 0;
+      flex: 0 0 auto;
+      min-height: auto;
       display: flex;
+      overflow: visible;
     }
     body.is-mobile-view.mobile-tab-timeline .app-timeline-scroll {
-      flex: 1 1 0%;
-      min-height: 0;
-      overflow: auto;
+      flex: 0 0 auto;
+      min-height: auto;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+    }
+    body.is-mobile-view.mobile-tab-timeline .timeline-filler-row {
+      display: none !important;
+    }
+    body.is-mobile-view .res-block {
+      touch-action: pan-x pan-y;
     }
     body.is-mobile-view.mobile-tab-status #timelineSection {
       display: none !important;
@@ -3474,8 +3487,33 @@
             if (!res) return;
 
             const canEdit = canModifyReservation(res);
-            if (!canEdit) {
-              // 他人の予約帯はドラッグ移動を無効化し、クリックのみ受け付ける
+            const isMobileTouch = state.isMobileView && e.pointerType === 'touch';
+
+            if (!canEdit || isMobileTouch) {
+              // 他人の予約帯、またはスマホタッチ時はドラッグ移動を抑止し、
+              // 縦スクロール／横スライドを妨げずにタップ時のみクイック操作を開く
+              if (isMobileTouch) {
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const pid = e.pointerId;
+                const onUp = (upEvt) => {
+                  if (upEvt.pointerId !== pid) return;
+                  window.removeEventListener('pointerup', onUp);
+                  window.removeEventListener('pointercancel', onCancel);
+                  if (Math.hypot(upEvt.clientX - startX, upEvt.clientY - startY) < 10) {
+                    if (activeQuickResId === resId) closeQuickPopover();
+                    else openQuickPopover(resId, block);
+                  }
+                };
+                const onCancel = (cEvt) => {
+                  if (cEvt.pointerId !== pid) return;
+                  window.removeEventListener('pointerup', onUp);
+                  window.removeEventListener('pointercancel', onCancel);
+                };
+                window.addEventListener('pointerup', onUp);
+                window.addEventListener('pointercancel', onCancel);
+                return;
+              }
               if (activeQuickResId === resId) {
                 closeQuickPopover();
               } else {
@@ -3694,20 +3732,22 @@
             ds.newStartMs = ds.origStartMs + deltaMs;
             ds.newEndMs = ds.newStartMs + dur;
 
-            // 上下ドラッグで他機器へ移動
-            const rowEls = document.querySelectorAll('.timeline-row');
-            let targetMachineId = ds.origMachineId;
-            let targetTrackEl = ds.blockEl.closest('.timeline-track');
-            rowEls.forEach(row => {
-              const rect = row.getBoundingClientRect();
-              if (e.clientY >= rect.top && e.clientY <= rect.bottom) {
-                targetMachineId = row.getAttribute('data-row-machine-id');
-                targetTrackEl = row.querySelector('.timeline-track');
+            // 上下ドラッグで他機器へ移動（スマホ表示では横スライドのみ・縦移動しない）
+            if (!state.isMobileView) {
+              const rowEls = document.querySelectorAll('.timeline-row');
+              let targetMachineId = ds.origMachineId;
+              let targetTrackEl = ds.blockEl.closest('.timeline-track');
+              rowEls.forEach(row => {
+                const rect = row.getBoundingClientRect();
+                if (e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                  targetMachineId = row.getAttribute('data-row-machine-id');
+                  targetTrackEl = row.querySelector('.timeline-track');
+                }
+              });
+              ds.newMachineId = targetMachineId;
+              if (targetTrackEl && ds.blockEl.parentElement !== targetTrackEl) {
+                targetTrackEl.appendChild(ds.blockEl);
               }
-            });
-            ds.newMachineId = targetMachineId;
-            if (targetTrackEl && ds.blockEl.parentElement !== targetTrackEl) {
-              targetTrackEl.appendChild(ds.blockEl);
             }
           } else if (ds.mode === 'resize-left') {
             const candidate = ds.origStartMs + deltaMs;
@@ -6080,4 +6120,4 @@
     })();
   </script>
 </body>
-</html
+</html>
