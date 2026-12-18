@@ -305,6 +305,15 @@
           <span id="headerUserNameLabel" class="truncate">名前を登録</span>
         </button>
 
+        <!-- 使い方ガイドボタン（〇の中に？） -->
+        <button id="btnOpenHelp" type="button" class="inline-flex items-center justify-center p-2 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 text-slate-600 transition cursor-pointer" title="このサイトの使い方を見る" aria-label="このサイトの使い方を見る">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+            <path d="M12 17h.01"/>
+          </svg>
+        </button>
+
         <!-- ショートカット一覧ボタン -->
         <button id="btnOpenShortcuts" type="button" class="hidden sm:inline-flex items-center justify-center p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition cursor-pointer" title="キーボードショートカット一覧 (?)">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -340,16 +349,16 @@
   </header>
 
   <!-- ==================== メインコンテンツ ==================== -->
-  <main class="app-main w-full px-3 sm:px-5 pt-2 pb-1.5 gap-2">
+  <main class="app-main w-full px-3 sm:px-5 pt-1.5 pb-1.5 gap-1.5">
 
-    <!-- ===== 1. 現在の稼働状況（コンパクト表示） ===== -->
-    <section aria-labelledby="statusSectionTitle" class="shrink-0 space-y-1.5">
+    <!-- ===== 1. 現在の稼働状況（省スペース表示） ===== -->
+    <section aria-labelledby="statusSectionTitle" class="shrink-0 space-y-1">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <h2 id="statusSectionTitle" class="text-xs sm:text-sm font-bold text-slate-800">現在の稼働状況</h2>
-          <span id="statusSummaryBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">読込中</span>
+        <div class="flex items-center gap-1.5">
+          <h2 id="statusSectionTitle" class="text-xs font-bold text-slate-800">現在の稼働状況</h2>
+          <span id="statusSummaryBadge" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-700 leading-none">読込中</span>
         </div>
-        <div class="hidden sm:flex items-center gap-3 text-[11px] text-slate-500">
+        <div class="hidden sm:flex items-center gap-2.5 text-[10px] text-slate-500">
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>現在空き</span>
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-orange-500"></span>使用中</span>
           <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span>今後の予約</span>
@@ -357,7 +366,16 @@
       </div>
 
       <!-- コンパクトカード一覧 -->
-      <div id="machineStatusGrid" class="grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));"></div>
+      <div id="machineStatusGrid" class="grid gap-1.5" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));"></div>
+    </section>
+
+    <!-- ===== 利用ルール（稼働状況とタイムラインの間） ===== -->
+    <section aria-label="利用ルール" class="shrink-0 rounded-lg border border-amber-200 bg-amber-50/85 px-2.5 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-amber-950">
+      <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-200/90 text-amber-950 text-[10px] font-bold leading-none shrink-0">ルール</span>
+      <ul class="flex flex-wrap items-center gap-x-4 gap-y-0.5 font-medium text-amber-950">
+        <li>・試験管やビーカーを置くときはバランスを取ること</li>
+        <li>・相乗りしたいときは必ず予約者に事前に相談すること</li>
+      </ul>
     </section>
 
     <!-- ===== 2. タイムライン（ガントチャート形式） ===== -->
@@ -908,6 +926,105 @@
       </div>
       <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex justify-end">
         <button id="btnCloseShortcutsModalBottom" type="button" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== このサイトの使い方モーダル ==================== -->
+  <div id="helpModal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/45 backdrop-blur-[1px] p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-blue-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+            <path d="M12 17h.01"/>
+          </svg>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">このサイトの使い方</h3>
+        </div>
+        <button id="btnCloseHelpModal" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 cursor-pointer" aria-label="閉じる">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 space-y-4 text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+        <!-- 利用ルール -->
+        <section class="rounded-xl border border-amber-200 bg-amber-50/85 p-3 space-y-1.5">
+          <h4 class="text-xs sm:text-sm font-bold text-amber-950">利用ルール</h4>
+          <ul class="space-y-1 text-amber-950 font-medium">
+            <li>・試験管やビーカーを置くときはバランスを取ること</li>
+            <li>・相乗りしたいときは必ず予約者に事前に相談すること</li>
+          </ul>
+        </section>
+
+        <!-- 1. 名前と色の登録 -->
+        <section class="space-y-1.5">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">1</span>
+            <span>はじめに：使用者名と自分の色を登録</span>
+          </h4>
+          <p class="text-slate-600 pl-6">
+            右上の「名前を登録」ボタンから、自分の名前とデフォルトの予約カラーを登録できます。登録しておくと、次回から新規予約時に名前と色が自動でセットされます。
+          </p>
+        </section>
+
+        <!-- 2. 予約の入れ方 -->
+        <section class="space-y-1.5">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">2</span>
+            <span>予約を入れる</span>
+          </h4>
+          <ul class="space-y-1 text-slate-600 pl-6">
+            <li>・<strong>タイムラインの空き帯をドラッグ（スライド）</strong>すると、開始〜終了時刻をまとめて指定して予約できます（スマホは長押しスライド／短タップ）。</li>
+            <li>・上部の「現在の稼働状況」カードから<strong>「今すぐ予約」「次枠を予約」</strong>を押すと、最速の空き時間から予約フォームが開きます。</li>
+            <li>・右上の<strong>「＋ 新規予約」</strong>ボタン（または <kbd class="px-1 py-0.5 rounded bg-slate-100 border border-slate-300 font-mono text-[10px]">N</kbd> キー）からも登録できます。</li>
+          </ul>
+        </section>
+
+        <!-- 3. 実験条件の入力 -->
+        <section class="space-y-1.5">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">3</span>
+            <span>実験条件（温度・回転数）の入力</span>
+          </h4>
+          <ul class="space-y-1 text-slate-600 pl-6">
+            <li>・<strong>温度（℃固定）</strong>：数値を直接入力するか、左右の <strong>− / ＋</strong> ボタン（長押し対応）で調整できます。</li>
+            <li>・<strong>回転数（rpm / spm）</strong>：単位ボタンで <strong>rpm</strong> か <strong>spm</strong> を選び、数値入力または <strong>− / ＋</strong> ボタンで設定できます。</li>
+            <li>・よく使う条件は下のプリセットチップからワンタップで入力できます。</li>
+          </ul>
+        </section>
+
+        <!-- 4. 予約の変更・移動・削除 -->
+        <section class="space-y-1.5">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">4</span>
+            <span>予約の変更・移動・キャンセル</span>
+          </h4>
+          <ul class="space-y-1 text-slate-600 pl-6">
+            <li>・<strong>クリック</strong>：開始／終了時刻の微調整、色変更、詳細編集・削除メニューが開きます。</li>
+            <li>・<strong>ドラッグ移動</strong>：予約帯をつかんで左右に動かすと時間変更、上下に動かすと別の機器へ移動できます。</li>
+            <li>・<strong>端をドラッグ</strong>：予約帯の左右端をドラッグして長さを伸縮できます（30分単位・重複は自動ブロック）。</li>
+            <li>・<strong>ダブルクリック</strong>：詳細編集モーダルを開いて内容の変更やキャンセルができます。</li>
+          </ul>
+        </section>
+
+        <!-- 5. ロック・管理者モード・データ保護 -->
+        <section class="space-y-1.5">
+          <h4 class="text-xs sm:text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">5</span>
+            <span>他人の予約保護・設定・バックアップ</span>
+          </h4>
+          <ul class="space-y-1 text-slate-600 pl-6">
+            <li>・他のユーザーが作成した予約帯には <strong>🔒</strong> が付き、誤操作による移動・削除を防ぎます（クリックして条件コピーは可能）。</li>
+            <li>・緊急で他人の予約を編集したい場合は、「設定」→<strong>「管理者モード」</strong>を一時的にONにして操作してください。</li>
+            <li>・機器の追加や写真変更は<strong>「機器管理」</strong>、枠線・帯の太さ・自動バックアップ復元・ゴミ箱は<strong>「設定」</strong>から利用できます。</li>
+          </ul>
+        </section>
+      </div>
+
+      <div class="px-4 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">PCショートカットはキーボードアイコンまたは ? キーで確認できます</span>
+        <button id="btnCloseHelpModalBottom" type="button" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer">閉じる</button>
       </div>
     </div>
   </div>
@@ -2575,7 +2692,9 @@
           const st = getMachineStatus(m.id, now);
           if (!st.isBusy) freeCount++;
           const b = getMachineBorder(m.id);
-          const borderStyle = `border: ${b.width}px ${b.style} ${b.color};`;
+          const statusBorderColor = st.isBusy ? '#f97316' : '#10b981';
+          const statusBorderWidth = Math.max(2, b.width);
+          const borderStyle = `border: ${statusBorderWidth}px ${b.style} ${statusBorderColor};`;
 
           const badgeHtml = st.isBusy
             ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold shrink-0 leading-none"><span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>使用中</span>`
@@ -2606,21 +2725,21 @@
             : `<span class="text-emerald-700 font-semibold">今すぐ利用可能</span>`;
 
           return `
-            <div class="bg-white rounded-xl p-2.5 shadow-sm flex flex-col gap-1.5 min-w-0" style="${borderStyle}">
+            <div class="bg-white rounded-lg px-2 py-1.5 shadow-sm flex flex-col gap-1 min-w-0" style="${borderStyle}">
               <div class="flex items-center gap-2 min-w-0">
-                ${renderMachineThumbHtml(m.photoDataUrl, 'w-10 h-10', 'w-5 h-5 text-slate-400')}
-                <div class="flex-1 min-w-0 space-y-0.5">
-                  <div class="flex items-center gap-1.5 min-w-0">
+                ${renderMachineThumbHtml(m.photoDataUrl, 'w-8 h-8', 'w-4 h-4 text-slate-400')}
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1 min-w-0">
                     ${badgeHtml}
-                    <span class="text-xs font-bold text-slate-900 truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
+                    <span class="text-[11px] font-bold text-slate-900 truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</span>
                     ${untilLabel}
                   </div>
                   ${detailLine}
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-                <div class="text-[10px] text-slate-600 truncate">${nextFreeText}</div>
-                <button type="button" data-quick-book-machine="${escapeHtml(m.id)}" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shrink-0 transition cursor-pointer">
+                <div class="text-[10px] text-slate-600 truncate leading-tight">${nextFreeText}</div>
+                <button type="button" data-quick-book-machine="${escapeHtml(m.id)}" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 shrink-0 transition cursor-pointer leading-tight">
                   ${st.isBusy ? '次枠を予約' : '今すぐ予約'}
                 </button>
               </div>
@@ -3894,6 +4013,14 @@
         document.getElementById('userProfileModal').classList.add('hidden');
       }
 
+      function openHelpModal() {
+        document.getElementById('helpModal').classList.remove('hidden');
+      }
+
+      function closeHelpModal() {
+        document.getElementById('helpModal').classList.add('hidden');
+      }
+
       function openShortcutsModal() {
         document.getElementById('shortcutsModal').classList.remove('hidden');
       }
@@ -4674,6 +4801,7 @@
         document.getElementById('btnOpenMachines').addEventListener('click', openMachineModal);
         document.getElementById('btnOpenSettings').addEventListener('click', openSettingsModal);
         document.getElementById('btnOpenUserProfile').addEventListener('click', openUserProfileModal);
+        document.getElementById('btnOpenHelp').addEventListener('click', openHelpModal);
         document.getElementById('btnOpenShortcuts').addEventListener('click', openShortcutsModal);
 
         // トーストのアクションボタン（元に戻す等）
@@ -4738,6 +4866,13 @@
           showToast(newColor
             ? `使用者名「${newName}」と予約カラーを登録しました`
             : `使用者名を「${newName}」に登録しました`);
+        });
+
+        // 使い方ガイドモーダル
+        document.getElementById('btnCloseHelpModal').addEventListener('click', closeHelpModal);
+        document.getElementById('btnCloseHelpModalBottom').addEventListener('click', closeHelpModal);
+        document.getElementById('helpModal').addEventListener('click', (e) => {
+          if (e.target.id === 'helpModal') closeHelpModal();
         });
 
         // ショートカット一覧モーダル
@@ -5291,9 +5426,10 @@
           const machineModalOpen = !document.getElementById('machineModal').classList.contains('hidden');
           const settingsModalOpen = !document.getElementById('settingsModal').classList.contains('hidden');
           const profileModalOpen = !document.getElementById('userProfileModal').classList.contains('hidden');
+          const helpModalOpen = !document.getElementById('helpModal').classList.contains('hidden');
           const shortcutsModalOpen = !document.getElementById('shortcutsModal').classList.contains('hidden');
           const colorPopOpen = !document.getElementById('colorPickerPopover').classList.contains('hidden');
-          const anyModalOpen = resModalOpen || machineModalOpen || settingsModalOpen || profileModalOpen || shortcutsModalOpen;
+          const anyModalOpen = resModalOpen || machineModalOpen || settingsModalOpen || profileModalOpen || helpModalOpen || shortcutsModalOpen;
 
           // Escape：モーダル・ポップオーバーを閉じる／選択解除／ドラッグキャンセル（入力中でも有効）
           if (e.key === 'Escape') {
@@ -5309,6 +5445,7 @@
             else if (resModalOpen) closeReservationModal();
             else if (machineModalOpen) closeMachineModal();
             else if (profileModalOpen) closeUserProfileModal();
+            else if (helpModalOpen) closeHelpModal();
             else if (shortcutsModalOpen) closeShortcutsModal();
             else if (settingsModalOpen) closeSettingsModal();
             else if (activeQuickResId) closeQuickPopover();
